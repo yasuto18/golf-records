@@ -2225,11 +2225,6 @@
         const iconB = L.divIcon({ className: '', html: `<div class="lf-green-marker ${!isA ? 'active' : ''}">B</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
         L.marker([hole.greenB.lat, hole.greenB.lng], { icon: iconB }).addTo(playOverlayGroup);
       }
-        });
-        if (latlngs.length >= 2) {
-          L.polyline(latlngs, { color: '#F59E0B', weight: 3, opacity: 0.9 }).addTo(playOverlayGroup);
-        }
-      }
 
       L.polyline([[state.gps.lat, state.gps.lng], [target.lat, target.lng]], {
         color: '#FFFFFF', weight: 2, dashArray: '6, 6', opacity: 0.9
