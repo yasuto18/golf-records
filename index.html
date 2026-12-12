@@ -1,0 +1,3170 @@
+<!DOCTYPE html>
+<html lang="ja" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="GolfGPS">
+  <meta name="theme-color" content="#0D1117">
+  <title>GolfGPS Pro - 自分専用ゴルフGPS＆分析PWA</title>
+
+  <!-- Leaflet.js v1.9.4 (地図エンジンのみ外部CDN使用) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & THEME (100% Pure CSS, Zero External CSS Framework)
+       ========================================================================= */
+    :root {
+      --bg-app: #0D1117;
+      --bg-surface: #161B22;
+      --bg-card: #1F2630;
+      --bg-elevated: #262E3A;
+      --border: #30363D;
+      --text-primary: #F0F6FC;
+      --text-secondary: #9CA3AF;
+      --text-muted: #6E7681;
+      --accent: #3FB950;
+      --accent-dark: #2EA043;
+      --accent-text: #041309;
+      --gold: #E3A008;
+      --gold-text: #1A1200;
+      --danger: #F85149;
+      --orange: #F0883E;
+      --purple: #A371F7;
+      --blue: #58A6FF;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --nav-height: 62px;
+      --header-height: 52px;
+    }
+
+    html[data-theme="light"] {
+      --bg-app: #F1F5F9;
+      --bg-surface: #FFFFFF;
+      --bg-card: #F8FAFC;
+      --bg-elevated: #E2E8F0;
+      --border: #CBD5E1;
+      --text-primary: #0F172A;
+      --text-secondary: #334155;
+      --text-muted: #64748B;
+      --accent: #16A34A;
+      --accent-dark: #15803D;
+      --accent-text: #FFFFFF;
+      --gold: #D97706;
+      --gold-text: #FFFFFF;
+      --danger: #DC2626;
+      --orange: #EA580C;
+      --purple: #7C3AED;
+      --blue: #2563EB;
+      --shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+      font-size: 14px;
+      line-height: 1.4;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      user-select: none;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       2. APP SHELL LAYOUT
+       ========================================================================= */
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-app);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .app-header {
+      height: var(--header-height);
+      min-height: var(--header-height);
+      padding: 0 10px 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .brand-dot.playing {
+      background-color: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+    }
+
+    .brand-title {
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .score-header-btn {
+      height: 32px;
+      padding: 0 8px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+
+    .app-main {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+    }
+
+    .view-section {
+      display: none;
+      width: 100%;
+      min-height: 100%;
+      padding: 12px 14px 24px;
+    }
+
+    .view-section.active {
+      display: block;
+    }
+
+    #view-play.active {
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      height: calc(var(--nav-height) + env(safe-area-inset-bottom, 0px));
+      min-height: var(--nav-height);
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      align-items: center;
+      z-index: 30;
+      padding: 0 4px env(safe-area-inset-bottom, 0px);
+    }
+
+    .bottom-nav.playing-mode {
+      grid-template-columns: 1fr 1fr 1fr 1.45fr;
+    }
+
+    .nav-item {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 800;
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+    }
+
+    .nav-item.locked {
+      opacity: 0.28;
+      pointer-events: none;
+      filter: grayscale(100%);
+    }
+
+    .nav-end-round-wrap {
+      display: none;
+      padding: 0 6px;
+      height: 100%;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .bottom-nav.playing-mode .nav-end-round-wrap {
+      display: flex;
+    }
+
+    .btn-nav-end-round {
+      width: 100%;
+      height: 40px;
+      border-radius: 10px;
+      background-color: rgba(248, 81, 73, 0.16);
+      border: 1.5px solid var(--danger);
+      color: var(--danger);
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    /* =========================================================================
+       3. COMMON UI COMPONENTS
+       ========================================================================= */
+    .card {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .badge-green { background-color: rgba(63, 185, 80, 0.18); color: var(--accent); border: 1px solid rgba(63, 185, 80, 0.35); }
+    .badge-gold  { background-color: rgba(227, 160, 8, 0.18); color: var(--gold); border: 1px solid rgba(227, 160, 8, 0.35); }
+    .badge-danger{ background-color: rgba(248, 81, 73, 0.16); color: var(--danger); border: 1px solid rgba(248, 81, 73, 0.35); }
+    .badge-blue  { background-color: rgba(88, 166, 255, 0.16); color: var(--blue); border: 1px solid rgba(88, 166, 255, 0.35); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 14px;
+      border-radius: var(--radius-md);
+      background-color: var(--accent);
+      color: var(--accent-text);
+      font-size: 14px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-danger-outline {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background-color: rgba(248, 81, 73, 0.1);
+      border: 1px solid rgba(248, 81, 73, 0.45);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-dashed {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      background-color: transparent;
+      border: 1.5px dashed var(--accent);
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+    /* =========================================================================
+       4. HOME & COURSE LIST
+       ========================================================================= */
+    .hero-card {
+      background: linear-gradient(135deg, #123322 0%, #161B22 100%);
+      border: 1px solid rgba(63, 185, 80, 0.4);
+      color: #F0F6FC;
+    }
+
+    html[data-theme="light"] .hero-card {
+      background: linear-gradient(135deg, #14532D 0%, #166534 100%);
+      color: #FFFFFF;
+    }
+
+    .course-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .course-item {
+      width: 100%;
+      text-align: left;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-card);
+      border: 1.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .course-item.selected {
+      border-color: var(--accent);
+      background-color: rgba(63, 185, 80, 0.1);
+    }
+
+    .course-item-name {
+      font-size: 13px;
+      font-weight: 900;
+      color: var(--text-primary);
+      margin-bottom: 2px;
+    }
+
+    .course-item-meta {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .kpi-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 10px 6px;
+      text-align: center;
+    }
+
+    .kpi-num { font-size: 20px; font-weight: 900; color: var(--text-primary); }
+    .kpi-lbl { font-size: 10px; font-weight: 700; color: var(--text-secondary); margin-top: 2px; }
+
+    /* =========================================================================
+       5. PLAY SCREEN & LEAFLET MAP
+       ========================================================================= */
+    .play-status-bar {
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      flex-shrink: 0;
+    }
+
+    .play-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .hole-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .hole-step-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .hole-badge-big { font-size: 15px; font-weight: 900; flex-shrink: 0; }
+
+    .hole-tags {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .gps-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .gps-pill.manual { color: var(--gold); border-color: rgba(227, 160, 8, 0.5); }
+    .gps-pill.offline { color: var(--danger); border-color: rgba(248, 81, 73, 0.5); }
+
+    .play-metrics-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .yardage-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      display: block;
+      margin-bottom: -2px;
+    }
+
+    .yardage-box { display: flex; align-items: baseline; gap: 3px; }
+
+    .yardage-num {
+      font-size: 36px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px;
+    }
+
+    .yardage-unit { font-size: 13px; font-weight: 800; color: var(--text-secondary); }
+
+    .stroke-summary-group { display: flex; gap: 6px; }
+
+    .mini-stat {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px 8px;
+      text-align: center;
+      min-width: 62px;
+    }
+
+    .mini-stat.clickable { border-color: rgba(88, 166, 255, 0.5); }
+    .mini-stat-label { font-size: 9px; font-weight: 800; color: var(--text-muted); display: block; }
+    .mini-stat-val { font-size: 14px; font-weight: 900; color: var(--text-primary); }
+
+    /* Leaflet Map Container (Explicit Height & Flex) */
+    .map-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 200px;
+      height: 100%;
+      background-color: #0B2419;
+      overflow: hidden;
+    }
+
+    #play-leaflet-map {
+      width: 100%;
+      height: 100%;
+      min-height: 200px;
+      z-index: 1;
+    }
+
+    .map-overlay-top-left {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      z-index: 450;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .map-overlay-top-left > * {
+      pointer-events: auto;
+    }
+
+    .map-layer-btn {
+      padding: 5px 9px;
+      border-radius: 8px;
+      background-color: rgba(13, 17, 23, 0.86);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .map-gps-reset-btn {
+      display: none;
+      padding: 5px 9px;
+      border-radius: 8px;
+      background-color: rgba(227, 160, 8, 0.92);
+      color: #1A1200;
+      font-size: 11px;
+      font-weight: 900;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .map-gps-reset-btn.show { display: inline-flex; align-items: center; gap: 4px; }
+
+    .map-zoom-controls {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 450;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .zoom-btn {
+      width: 34px;
+      height: 32px;
+      border-radius: 8px;
+      background-color: rgba(13, 17, 23, 0.86);
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 15px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+    }
+
+    .zoom-btn-reset { font-size: 10px; height: 28px; }
+
+    .shot-log-strip {
+      position: absolute;
+      bottom: 8px;
+      left: 8px;
+      right: 48px;
+      z-index: 450;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      pointer-events: none;
+    }
+
+    .shot-pill {
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+    }
+
+    /* Custom Leaflet DivIcon Markers */
+    .lf-green-marker {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background-color: #1E5B3E;
+      border: 2px solid #FFFFFF;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .lf-green-marker.active {
+      background-color: #34D399;
+      color: #041309;
+      border-width: 2.5px;
+    }
+
+    .lf-player-marker {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background-color: #0EA5E9;
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 0 0 6px rgba(14, 165, 233, 0.35), 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .lf-player-marker.manual {
+      background-color: #E3A008;
+      box-shadow: 0 0 0 6px rgba(227, 160, 8, 0.35), 0 2px 6px rgba(0,0,0,0.6);
+    }
+
+    .lf-shot-marker {
+      padding: 1px 6px;
+      border-radius: 999px;
+      background-color: #F59E0B;
+      color: #0D1117;
+      border: 1.5px solid #0D1117;
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+    }
+
+    /* Bottom Thumb-Zone Controls */
+    .play-controls {
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      padding: 7px 12px 8px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .prev-corr-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+
+    .prev-corr-box.disabled { opacity: 0.45; }
+
+    .prev-corr-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .prev-corr-label {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .prev-corr-group {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .corr-pill {
+      padding: 5px 0;
+      border-radius: 999px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .corr-pill.active { background-color: var(--gold); border-color: var(--gold); color: var(--gold-text); font-weight: 900; }
+    .corr-pill.active-default { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 900; }
+
+    .prev-corr-preview {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--gold);
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .prev-corr-preview.muted { color: var(--text-muted); }
+
+    .main-action-row {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 8px;
+    }
+
+    .btn-shot {
+      background-color: var(--accent);
+      color: var(--accent-text);
+      border-radius: 13px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(46, 160, 67, 0.28);
+    }
+
+    .btn-shot-title { font-size: 14px; font-weight: 900; display: flex; align-items: center; gap: 4px; }
+    .btn-shot-sub { font-size: 10px; font-weight: 800; opacity: 0.9; margin-top: 1px; }
+
+    .btn-hole-end {
+      background-color: var(--orange);
+      color: #FFFFFF;
+      border-radius: 13px;
+      padding: 10px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(240, 136, 62, 0.25);
+    }
+
+    .btn-hole-end-title { font-size: 13px; font-weight: 900; }
+    .btn-hole-end-sub { font-size: 10px; font-weight: 800; opacity: 0.92; margin-top: 1px; }
+
+    .penalty-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .btn-pen {
+      padding: 7px 3px;
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid var(--border);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      text-align: center;
+    }
+
+    .btn-pen-ob { color: var(--danger); border-color: rgba(248, 81, 73, 0.45); background-color: rgba(248, 81, 73, 0.1); }
+    .btn-pen-ob.active { background-color: var(--danger); color: #FFFFFF; }
+    .btn-pen-haz { color: var(--orange); border-color: rgba(240, 136, 62, 0.45); background-color: rgba(240, 136, 62, 0.1); }
+    .btn-pen-haz.active { background-color: var(--orange); color: #FFFFFF; }
+    .btn-pen-pre4 { color: var(--purple); border-color: rgba(163, 113, 247, 0.45); background-color: rgba(163, 113, 247, 0.1); }
+    .btn-pen-pre4.active { background-color: var(--purple); color: #FFFFFF; }
+
+    /* =========================================================================
+       6. MODALS & FULL-SCREEN SHEETS (STRICT display: none BY DEFAULT)
+       ========================================================================= */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.76);
+      z-index: 1000;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.center { align-items: center; padding: 14px; }
+    .modal-backdrop.open { display: flex; }
+
+    .bottom-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      border-radius: 22px 22px 0 0;
+      padding: 14px 16px calc(20px + env(safe-area-inset-bottom, 0px));
+      box-shadow: var(--shadow);
+    }
+
+    .fullscreen-sheet {
+      width: 100%;
+      max-width: 520px;
+      height: 100dvh;
+      background-color: var(--bg-app);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+
+    .fs-header {
+      padding: 12px 14px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .fs-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .fs-footer {
+      padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+      background-color: var(--bg-surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .modal-dialog {
+      width: 100%;
+      max-width: 470px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .sheet-handle { width: 38px; height: 4px; border-radius: 999px; background-color: var(--border); margin: 0 auto 10px; }
+    .sheet-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .sheet-title { font-size: 16px; font-weight: 900; margin-top: 3px; }
+    .sheet-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    /* Putt Grid 0-9 */
+    .putt-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin-bottom: 12px; }
+    .putt-btn {
+      padding: 13px 0;
+      border-radius: 11px;
+      font-size: 19px;
+      font-weight: 900;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+    .putt-btn.p-good { background-color: rgba(63, 185, 80, 0.18); border-color: var(--accent); color: var(--accent); }
+    .putt-btn.p-std  { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+    .putt-btn.p-warn { background-color: rgba(227, 160, 8, 0.18); border-color: var(--gold); color: var(--gold); }
+    .putt-btn.p-bad  { background-color: rgba(248, 81, 73, 0.16); border-color: rgba(248, 81, 73, 0.5); color: var(--danger); }
+
+    /* Tables & Steppers */
+    .score-table { width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 12px; }
+    .score-table th, .score-table td { padding: 6px 4px; text-align: center; border-bottom: 1px solid var(--border); }
+    .score-table th { color: var(--text-muted); font-weight: 800; background-color: var(--bg-card); }
+    .score-table tr.clickable-row { cursor: pointer; }
+    .score-table tr.clickable-row:hover { background-color: var(--bg-card); }
+    .score-table tr.total-row td { font-weight: 900; background-color: var(--bg-elevated); }
+
+    .stepper { display: inline-flex; align-items: center; gap: 4px; }
+    .step-btn {
+      width: 26px; height: 26px; border-radius: 7px;
+      background-color: var(--bg-elevated); border: 1px solid var(--border);
+      font-size: 14px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+    }
+    .step-val { min-width: 22px; text-align: center; font-size: 13px; font-weight: 900; }
+    .step-clear-btn { padding: 3px 6px; border-radius: 6px; font-size: 10px; font-weight: 800; color: var(--text-muted); border: 1px solid var(--border); }
+
+    .discard-confirm-box {
+      display: none;
+      background-color: rgba(248, 81, 73, 0.12);
+      border: 1px solid var(--danger);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+    }
+    .discard-confirm-box.open { display: block; }
+
+    /* =========================================================================
+       7. FORMS, COURSE EDITOR & ANALYTICS
+       ========================================================================= */
+    .seg-group { display: grid; gap: 6px; }
+    .seg-btn {
+      padding: 10px 6px; border-radius: 9px; background-color: var(--bg-card);
+      border: 1px solid var(--border); font-size: 12px; font-weight: 800;
+      color: var(--text-secondary); text-align: center;
+    }
+    .seg-btn.active { background-color: rgba(63, 185, 80, 0.2); border-color: var(--accent); color: var(--accent); }
+
+    .hole-selector-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin-bottom: 10px; }
+    .hole-chip {
+      padding: 6px 0; border-radius: 7px; background-color: var(--bg-card);
+      border: 1px solid var(--border); font-size: 11px; font-weight: 800;
+      color: var(--text-secondary); text-align: center;
+    }
+    .hole-chip.unset { border-color: var(--danger); color: var(--danger); }
+    .hole-chip.active { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+    .editor-map-box {
+      width: 100%;
+      height: 240px;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background-color: #0B2419;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      position: relative;
+    }
+
+    #editor-leaflet-map {
+      width: 100%;
+      height: 240px;
+      z-index: 1;
+    }
+
+    .form-field { margin-bottom: 10px; }
+    .form-label { display: block; font-size: 11px; font-weight: 800; color: var(--text-secondary); margin-bottom: 4px; }
+    .form-input {
+      width: 100%; padding: 9px 10px; border-radius: 9px;
+      background-color: var(--bg-card); border: 1px solid var(--border);
+      font-size: 13px; font-weight: 700; color: var(--text-primary);
+    }
+    textarea.form-input { min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; resize: vertical; }
+
+    .tab-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+
+    .history-item {
+      padding: 10px 11px; border-radius: var(--radius-md); background-color: var(--bg-card);
+      border: 1px solid var(--border); margin-bottom: 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+
+    .bar-row { margin-bottom: 10px; }
+    .bar-header { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+    .bar-track { width: 100%; height: 10px; border-radius: 999px; background-color: var(--bg-elevated); overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 999px; background-color: var(--accent); }
+    .bar-fill.warn { background-color: var(--gold); }
+    .bar-fill.danger { background-color: var(--danger); }
+
+    .ai-memo-box {
+      background-color: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: 11px; font-size: 11px;
+      line-height: 1.6; color: var(--text-primary); white-space: pre-wrap; margin-bottom: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(58px + env(safe-area-inset-top, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      background-color: #0F172A;
+      color: #FFFFFF;
+      border: 1px solid var(--accent);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: var(--shadow);
+      z-index: 2000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =======================================================================
+         TOP HEADER
+         ======================================================================= -->
+    <header class="app-header">
+      <div class="header-brand">
+        <span id="header-brand-dot" class="brand-dot"></span>
+        <span id="header-course-name" class="brand-title">大厚木カントリークラブ 桜コース</span>
+      </div>
+      <div class="header-actions">
+        <span id="header-mode-badge" class="badge">待機中</span>
+        <button id="header-score-btn" class="score-header-btn" onclick="openScorecardModal()" disabled aria-label="スコア表">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+          スコア表
+        </button>
+        <button class="icon-btn" onclick="openSyncModal()" title="GitHub同期・データ管理" aria-label="同期設定">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+        </button>
+        <button class="icon-btn" onclick="toggleTheme()" title="ダーク/ライト切替" aria-label="テーマ切替">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         MAIN CONTENT
+         ======================================================================= -->
+    <main class="app-main">
+      <!-- 1. HOME VIEW -->
+      <section id="view-home" class="view-section active">
+        <div class="card hero-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <span style="font-size:11px; font-weight:800; opacity:0.85;">次回ラウンド予定コース</span>
+            <span id="home-active-status" class="badge badge-green">18/18H ・ 2グリーン</span>
+          </div>
+          <h1 id="home-active-name" style="font-size:18px; font-weight:900; margin-bottom:4px;">大厚木カントリークラブ 桜コース</h1>
+          <p style="font-size:11px; opacity:0.85; margin-bottom:14px;">OUT 1-9 / IN 10-18 ・ リアルGPS＆オフライン自動保存対応</p>
+          <button class="btn-primary" onclick="openRoundSetupModal()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            ラウンド開始（IN/OUT・グリーン選択）
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>登録済みコース一覧（タップで切替）</span>
+            <span id="home-course-count" class="badge">1コース</span>
+          </div>
+          <div id="home-course-list" class="course-list"></div>
+          <button class="btn-dashed" onclick="openNewCourseModal()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+            新しいコースを登録する
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>直近ラウンドのサマリー</span>
+            <span id="home-history-count" class="badge">履歴 0件</span>
+          </div>
+          <div class="grid-3" style="margin-bottom:10px;">
+            <div class="kpi-box">
+              <div class="kpi-num" id="home-last-score">-</div>
+              <div class="kpi-lbl">直近スコア</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-num" id="home-last-putts">-</div>
+              <div class="kpi-lbl">直近パット</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-num" id="home-last-holes">-</div>
+              <div class="kpi-lbl">ホール数</div>
+            </div>
+          </div>
+          <div class="grid-2">
+            <button class="btn-secondary" onclick="switchView('analytics')">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+              苦手分析・AIメモ
+            </button>
+            <button class="btn-secondary" onclick="openSyncModal()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+              GitHub同期設定
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. COURSE MANAGEMENT & CONTINUOUS PIN EDITOR -->
+      <section id="view-course" class="view-section">
+        <div class="card">
+          <div class="card-title">
+            <span id="editor-course-name" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">大厚木CC 桜コース</span>
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+              <button class="badge badge-green" onclick="openNewCourseModal()">＋ 新規</button>
+              <button class="badge badge-danger" onclick="deleteActiveCourse()">削除</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <div style="display:flex; align-items:center; gap:5px;">
+              <button class="hole-step-btn" onclick="stepEditorHole(-1)" aria-label="前ホール">◀</button>
+              <span id="editor-hole-title" style="font-size:13px; font-weight:900;">H1 編集</span>
+              <button class="hole-step-btn" onclick="stepEditorHole(1)" aria-label="次ホール">▶</button>
+            </div>
+            <div style="display:flex; gap:4px;">
+              <button id="pin-target-A" class="badge badge-green" onclick="setEditorPinTarget('A')">Aピン配置</button>
+              <button id="pin-target-B" class="badge" onclick="setEditorPinTarget('B')">Bピン配置</button>
+            </div>
+          </div>
+
+          <div id="editor-hole-grid" class="hole-selector-grid"></div>
+
+          <div class="editor-map-box">
+            <div id="editor-leaflet-map"></div>
+            <div class="map-overlay-top-left">
+              <button class="map-layer-btn" onclick="toggleMapLayer()">
+                <span id="editor-layer-label">地図: カートナビ風</span>
+              </button>
+            </div>
+          </div>
+          <p style="font-size:10px; color:var(--text-secondary); margin-bottom:10px;">
+            ※地図をタップすると選択中のグリーン（A/B）の緯度経度が即座に保存されます。◀▶で1H〜18Hを連続補正できます。
+          </p>
+
+          <div class="grid-2">
+            <div class="form-field">
+              <label class="form-label">Par</label>
+              <select id="edit-par" class="form-input" onchange="updateHoleMeta()">
+                <option value="3">Par 3</option>
+                <option value="4">Par 4</option>
+                <option value="5">Par 5</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-label">距離 (yd)</label>
+              <input id="edit-yard" type="number" class="form-input" min="80" max="650" onchange="updateHoleMeta()">
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="form-field">
+              <label class="form-label">ホール形状</label>
+              <select id="edit-shape" class="form-input" onchange="updateHoleMeta()">
+                <option value="ストレート">ストレート</option>
+                <option value="左ドッグ">左ドッグ</option>
+                <option value="右ドッグ">右ドッグ</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label class="form-label">地形・ハザード</label>
+              <select id="edit-terrain" class="form-input" onchange="updateHoleMeta()">
+                <option value="平坦">平坦</option>
+                <option value="打ち上げ">打ち上げ</option>
+                <option value="打ち下ろし">打ち下ろし</option>
+                <option value="池・谷越え">池・谷越え</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn-primary" onclick="saveCourseAndSync()">コース設定を保存（GitHub自動同期）</button>
+        </div>
+      </section>
+
+      <!-- 3. PLAY MAIN VIEW (PLAYING MODE) -->
+      <section id="view-play" class="view-section">
+        <div class="play-status-bar">
+          <div class="play-top-row">
+            <div class="hole-nav-group">
+              <button class="hole-step-btn" onclick="changeHole(-1)" aria-label="前のホール">◀</button>
+              <span id="play-hole-num" class="hole-badge-big">H1</span>
+              <button class="hole-step-btn" onclick="changeHole(1)" aria-label="次のホール">▶</button>
+              <span id="play-hole-meta" class="hole-tags">Par4・右ドッグ・打ち上げ</span>
+            </div>
+            <span id="play-gps-pill" class="gps-pill">GPS 測位中...</span>
+          </div>
+
+          <div class="play-metrics-row">
+            <div>
+              <span id="play-green-label" class="yardage-label">Aグリーン中心まで</span>
+              <div class="yardage-box">
+                <span id="play-remaining-yd" class="yardage-num">---</span>
+                <span class="yardage-unit">yd</span>
+              </div>
+            </div>
+            <div class="stroke-summary-group">
+              <div class="mini-stat">
+                <span class="mini-stat-label">今回</span>
+                <span id="play-current-stroke" class="mini-stat-val">1打目</span>
+              </div>
+              <button class="mini-stat clickable" onclick="openScorecardModal()" aria-label="スコア表を開く">
+                <span class="mini-stat-label">トータル ▾</span>
+                <span id="play-total-score" class="mini-stat-val">E (0)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Leaflet Map Area -->
+        <div class="map-wrapper">
+          <div id="play-leaflet-map"></div>
+
+          <div class="map-overlay-top-left">
+            <button class="map-layer-btn" onclick="toggleMapLayer()">
+              <span id="play-layer-label">地図: カートナビ風</span>
+            </button>
+            <button id="btn-gps-resume" class="map-gps-reset-btn" onclick="resumeAutoGps()">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="3"></circle></svg>
+              GPSに戻す
+            </button>
+          </div>
+
+          <div class="map-zoom-controls">
+            <button class="zoom-btn" onclick="playMapZoom(1)" aria-label="拡大">＋</button>
+            <button class="zoom-btn" onclick="playMapZoom(-1)" aria-label="縮小">－</button>
+            <button class="zoom-btn zoom-btn-reset" onclick="fitPlayMapBounds()">全体</button>
+          </div>
+
+          <div id="play-shot-log" class="shot-log-strip"></div>
+        </div>
+
+        <!-- Bottom Thumb-Zone Controls (Post-Correction Rules) -->
+        <div class="play-controls">
+          <div id="prev-corr-box" class="prev-corr-box">
+            <div class="prev-corr-row">
+              <span class="prev-corr-label">前回地点の打数：</span>
+              <div class="prev-corr-group">
+                <button class="corr-pill" data-corr="1" onclick="setPrevCorrection(1)">1打</button>
+                <button class="corr-pill" data-corr="2" onclick="setPrevCorrection(2)">2打</button>
+                <button class="corr-pill" data-corr="3" onclick="setPrevCorrection(3)">3打</button>
+                <button class="corr-pill" data-corr="4" onclick="setPrevCorrection(4)">4打</button>
+                <button class="corr-pill" data-corr="5" onclick="setPrevCorrection(5)">5打</button>
+              </div>
+            </div>
+            <div id="prev-corr-preview" class="prev-corr-preview muted">1打目記録前は補正不要</div>
+          </div>
+
+          <div class="main-action-row">
+            <button class="btn-shot" onclick="recordShot()">
+              <span class="btn-shot-title">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                ショット記録
+              </span>
+              <span id="btn-shot-sub" class="btn-shot-sub">現在地に 1打目 を記録</span>
+            </button>
+            <button class="btn-hole-end" onclick="openPuttSheet()">
+              <span class="btn-hole-end-title">ホール終了</span>
+              <span class="btn-hole-end-sub">パット入力へ</span>
+            </button>
+          </div>
+
+          <div class="penalty-row">
+            <button id="btn-corr-ob" class="btn-pen btn-pen-ob" onclick="cycleObCorrection()">OB (+2)</button>
+            <button id="btn-corr-pen" class="btn-pen btn-pen-haz" onclick="cyclePenaltyCorrection()">ペナ (+1)</button>
+            <button id="btn-corr-pre4" class="btn-pen btn-pen-pre4" onclick="togglePre4Correction()">プレ4</button>
+            <button class="btn-pen" onclick="undoLastAction()">1つ戻す</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. ANALYTICS & HISTORY VIEW -->
+      <section id="view-analytics" class="view-section">
+        <div class="card">
+          <div class="card-title">
+            <span>保存済みラウンド履歴</span>
+            <span id="an-history-badge" class="badge">0件</span>
+          </div>
+          <div id="analytics-history-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>ホール形状別の平均オーバー・大叩き率</span>
+            <span class="badge">全履歴</span>
+          </div>
+          <div id="analytics-shape-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>地形別の平均オーバー・大叩き率</span></div>
+          <div id="analytics-terrain-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title"><span>Par別の平均スコア</span></div>
+          <div id="analytics-par-bars"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>AI総評・次回攻略プロンプト</span>
+            <span class="badge badge-gold">自動生成</span>
+          </div>
+          <div id="ai-memo-preview" class="ai-memo-box"></div>
+          <button class="btn-primary" onclick="copyAiPrompt()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            AI分析用プロンプトをコピー
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- =======================================================================
+         BOTTOM NAVIGATION BAR
+         ======================================================================= -->
+    <nav id="bottom-nav" class="bottom-nav">
+      <button class="nav-item active" data-nav="home" onclick="switchView('home')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+        <span>ホーム</span>
+      </button>
+      <button class="nav-item" data-nav="course" onclick="switchView('course')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"></polygon><line x1="8" y1="2" x2="8" y2="18"></line><line x1="16" y1="6" x2="16" y2="22"></line></svg>
+        <span>コース</span>
+      </button>
+      <button class="nav-item" data-nav="analytics" onclick="switchView('analytics')">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+        <span>分析</span>
+      </button>
+      <div class="nav-end-round-wrap">
+        <button class="btn-nav-end-round" onclick="openEndRoundSheet()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="3"></rect></svg>
+          ラウンド終了
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 1: ROUND SETUP (OUT/IN, GREEN, WEATHER, WIND)
+       ========================================================================= -->
+  <div id="setup-modal" class="modal-backdrop center" onclick="closeRoundSetupModal()">
+    <div class="modal-dialog" onclick="event.stopPropagation()">
+      <div class="sheet-header">
+        <div>
+          <span class="badge badge-green">ラウンド開始設定</span>
+          <h2 id="setup-modal-course" class="sheet-title">大厚木カントリークラブ 桜コース</h2>
+        </div>
+        <button class="icon-btn" onclick="closeRoundSetupModal()" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label">スタート区分</label>
+        <div class="seg-group grid-2">
+          <button class="seg-btn" data-setup-start="OUT" onclick="setSetup('startCourse','OUT')">OUT (1H〜)</button>
+          <button class="seg-btn" data-setup-start="IN" onclick="setSetup('startCourse','IN')">IN (10H〜)</button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label">当日使用グリーン</label>
+        <div class="seg-group grid-2">
+          <button class="seg-btn" data-setup-green="A" onclick="setSetup('activeGreen','A')">Aグリーン</button>
+          <button class="seg-btn" data-setup-green="B" onclick="setSetup('activeGreen','B')">Bグリーン</button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label">天候</label>
+        <div class="seg-group grid-3">
+          <button class="seg-btn" data-setup-weather="晴" onclick="setSetup('weather','晴')">晴</button>
+          <button class="seg-btn" data-setup-weather="曇" onclick="setSetup('weather','曇')">曇</button>
+          <button class="seg-btn" data-setup-weather="雨" onclick="setSetup('weather','雨')">雨</button>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label">風の強さ</label>
+        <div class="seg-group grid-3">
+          <button class="seg-btn" data-setup-wind="無風" onclick="setSetup('wind','無風')">無風</button>
+          <button class="seg-btn" data-setup-wind="弱" onclick="setSetup('wind','弱')">弱</button>
+          <button class="seg-btn" data-setup-wind="強" onclick="setSetup('wind','強')">強</button>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:8px; margin-top:14px;">
+        <button class="btn-primary" onclick="startPlayingMode()">プレーをスタート</button>
+        <button class="btn-secondary" onclick="closeRoundSetupModal()">キャンセル</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: PUTT ENTRY BOTTOM SHEET (0-9)
+       ========================================================================= -->
+  <div id="putt-modal" class="modal-backdrop" onclick="closePuttSheet()">
+    <div class="bottom-sheet" onclick="event.stopPropagation()">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <span id="putt-gir-badge" class="badge badge-green">パーオン達成！</span>
+          <h2 class="sheet-title">パット数を入力してホール終了</h2>
+          <p id="putt-sheet-sub" class="sheet-sub">H1 (Par4) / 2打でグリーンオン</p>
+        </div>
+        <button class="icon-btn" onclick="closePuttSheet()" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="putt-grid">
+        <button class="putt-btn p-good" onclick="completeHole(0)">0</button>
+        <button class="putt-btn p-good" onclick="completeHole(1)">1</button>
+        <button class="putt-btn p-std"  onclick="completeHole(2)">2</button>
+        <button class="putt-btn p-warn" onclick="completeHole(3)">3</button>
+        <button class="putt-btn p-warn" onclick="completeHole(4)">4</button>
+        <button class="putt-btn p-bad"  onclick="completeHole(5)">5</button>
+        <button class="putt-btn p-bad"  onclick="completeHole(6)">6</button>
+        <button class="putt-btn p-bad"  onclick="completeHole(7)">7</button>
+        <button class="putt-btn p-bad"  onclick="completeHole(8)">8</button>
+        <button class="putt-btn p-bad"  onclick="completeHole(9)">9</button>
+      </div>
+
+      <button class="btn-secondary" onclick="closePuttSheet()">キャンセル（プレー画面に戻る）</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 3: SCORECARD MODAL (DURING PLAY)
+       ========================================================================= -->
+  <div id="scorecard-modal" class="modal-backdrop center" onclick="closeScorecardModal()">
+    <div class="modal-dialog" onclick="event.stopPropagation()">
+      <div class="sheet-header">
+        <div>
+          <span class="badge badge-green">タップで任意ホールへ移動</span>
+          <h2 id="scorecard-title" class="sheet-title">スコア表</h2>
+        </div>
+        <button class="icon-btn" onclick="closeScorecardModal()" aria-label="閉じる">✕</button>
+      </div>
+      <div id="scorecard-body"></div>
+      <button class="btn-secondary" onclick="closeScorecardModal()">閉じる</button>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 4: END ROUND / BATCH SCORE REGISTRATION
+       ========================================================================= -->
+  <div id="end-round-modal" class="modal-backdrop">
+    <div class="fullscreen-sheet" onclick="event.stopPropagation()">
+      <div class="fs-header">
+        <div>
+          <span class="badge badge-gold">途中終了・まとめ入力対応</span>
+          <h2 style="font-size:15px; font-weight:900; margin-top:2px;">ラウンド終了・スコアまとめ登録</h2>
+        </div>
+        <button class="icon-btn" onclick="closeEndRoundSheet()" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="fs-body">
+        <p style="font-size:11px; color:var(--text-secondary); margin-bottom:10px;">
+          記録済みホールは自動反映されています。未記録ホールは「－／＋」で一括入力できます（ハーフ9Hのみ等でもそのまま保存可能です）。
+        </p>
+        <div class="card" style="padding:10px 12px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:12px; font-weight:800;">入力済み：<strong id="er-filled-count">0</strong> / 18H</span>
+          <span style="font-size:13px; font-weight:900; color:var(--accent);">合計 <span id="er-total-score">0</span>打 (<span id="er-total-putts">0</span>P)</span>
+        </div>
+        <div id="end-round-table-wrap"></div>
+      </div>
+
+      <div class="fs-footer">
+        <button class="btn-primary" onclick="saveAndFinishRound()">この内容で保存して終了</button>
+        <button class="btn-secondary" onclick="closeEndRoundSheet()">プレー画面に戻る</button>
+        <button id="btn-discard-trigger" class="btn-danger-outline" onclick="toggleDiscardConfirm(true)">記録を破棄して終了</button>
+
+        <div id="discard-confirm-box" class="discard-confirm-box">
+          <p style="font-size:12px; font-weight:800; color:var(--danger); margin-bottom:8px;">
+            今回のラウンド記録をすべて破棄してホームに戻りますか？
+          </p>
+          <div class="grid-2">
+            <button class="btn-secondary" onclick="toggleDiscardConfirm(false)">やめる</button>
+            <button class="btn-danger-outline" style="background:var(--danger); color:#fff;" onclick="discardAndFinishRound()">破棄して終了</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 5: NEW COURSE REGISTRATION (OSM OVERPASS / JSON / MANUAL)
+       ========================================================================= -->
+  <div id="new-course-modal" class="modal-backdrop center" onclick="closeNewCourseModal()">
+    <div class="modal-dialog" onclick="event.stopPropagation()">
+      <div class="sheet-header">
+        <div>
+          <span class="badge badge-green">オンデマンド軽量登録</span>
+          <h2 class="sheet-title">新しいコースを登録</h2>
+        </div>
+        <button class="icon-btn" onclick="closeNewCourseModal()" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="tab-row">
+        <button class="seg-btn active" data-nc-tab="osm" onclick="switchNewCourseTab('osm')">OSM取得</button>
+        <button class="seg-btn" data-nc-tab="json" onclick="switchNewCourseTab('json')">JSON貼付</button>
+        <button class="seg-btn" data-nc-tab="manual" onclick="switchNewCourseTab('manual')">空18H作成</button>
+      </div>
+
+      <div id="nc-panel-osm">
+        <div class="form-field">
+          <label class="form-label">コース名</label>
+          <input id="nc-osm-name" type="text" class="form-input" placeholder="例：大厚木CC 本コース">
+        </div>
+        <div class="grid-2">
+          <div class="form-field">
+            <label class="form-label">中心緯度 (lat)</label>
+            <input id="nc-osm-lat" type="number" step="0.0001" class="form-input" value="35.4852">
+          </div>
+          <div class="form-field">
+            <label class="form-label">中心経度 (lng)</label>
+            <input id="nc-osm-lng" type="number" step="0.0001" class="form-input" value="139.3228">
+          </div>
+        </div>
+        <p style="font-size:11px; color:var(--text-secondary); margin-bottom:10px;">
+          Overpass APIへクエリを投げ、周辺1.5kmの <code>golf=green</code> 座標を自動取得します（取得できない場合は空18Hへフォールバック）。
+        </p>
+        <button id="btn-osm-fetch" class="btn-primary" onclick="registerCourseByOsm()">OSMからグリーン座標を取得</button>
+      </div>
+
+      <div id="nc-panel-json" style="display:none;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+          <label class="form-label" style="margin:0;">コースJSONを貼り付け</label>
+          <button class="badge badge-gold" onclick="insertSampleJson()">サンプル挿入</button>
+        </div>
+        <textarea id="nc-json-input" class="form-input" placeholder='{"name":"コース名","center":{"lat":35.4852,"lng":139.3228},"holes":[...]}'></textarea>
+        <button class="btn-primary" style="margin-top:10px;" onclick="registerCourseByJson()">JSONを読み込んで登録</button>
+      </div>
+
+      <div id="nc-panel-manual" style="display:none;">
+        <div class="form-field">
+          <label class="form-label">コース名</label>
+          <input id="nc-manual-name" type="text" class="form-input" placeholder="例：マイホームコース">
+        </div>
+        <div class="grid-2">
+          <div class="form-field">
+            <label class="form-label">中心緯度 (lat)</label>
+            <input id="nc-manual-lat" type="number" step="0.0001" class="form-input" value="35.4852">
+          </div>
+          <div class="form-field">
+            <label class="form-label">中心経度 (lng)</label>
+            <input id="nc-manual-lng" type="number" step="0.0001" class="form-input" value="139.3228">
+          </div>
+        </div>
+        <button class="btn-primary" onclick="registerCourseManual()">空の18ホールを作成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 6: GITHUB API SYNC & JSON BACKUP MODAL
+       ========================================================================= -->
+  <div id="sync-modal" class="modal-backdrop center" onclick="closeSyncModal()">
+    <div class="modal-dialog" onclick="event.stopPropagation()">
+      <div class="sheet-header">
+        <div>
+          <span class="badge badge-blue">オフラインファースト＋GitHub同期</span>
+          <h2 class="sheet-title">GitHub同期・データ管理</h2>
+        </div>
+        <button class="icon-btn" onclick="closeSyncModal()" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label class="form-label">GitHub Owner</label>
+          <input id="gh-owner" type="text" class="form-input" placeholder="username">
+        </div>
+        <div class="form-field">
+          <label class="form-label">Repository</label>
+          <input id="gh-repo" type="text" class="form-input" placeholder="golf-app">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label class="form-label">Branch</label>
+          <input id="gh-branch" type="text" class="form-input" value="main">
+        </div>
+        <div class="form-field">
+          <label class="form-label">File Path</label>
+          <input id="gh-path" type="text" class="form-input" value="data/golf-log.json">
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label class="form-label">Personal Access Token (PAT)</label>
+        <input id="gh-pat" type="password" class="form-input" placeholder="ghp_xxxxxxxxxxxx">
+      </div>
+
+      <button class="btn-secondary" style="margin-bottom:8px;" onclick="saveGitHubConfig()">設定を端末に保存</button>
+
+      <div class="grid-2" style="margin-bottom:14px;">
+        <button class="btn-primary" onclick="syncPushToGitHub(false)">GitHubへ保存 (Push)</button>
+        <button class="btn-secondary" onclick="syncPullFromGitHub()">GitHubから読込 (Pull)</button>
+      </div>
+
+      <hr style="border:none; border-top:1px solid var(--border); margin:10px 0;">
+
+      <p class="form-label">手動バックアップ（JSONエクスポート / インポート）</p>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button class="btn-secondary" onclick="exportAllJson()">JSONダウンロード</button>
+        <button class="btn-secondary" onclick="toggleManualImportBox()">JSON貼付で復元</button>
+      </div>
+
+      <div id="manual-import-box" style="display:none; margin-top:8px;">
+        <textarea id="manual-import-text" class="form-input" placeholder="エクスポートしたJSONを貼り付け"></textarea>
+        <button class="btn-primary" style="margin-top:6px;" onclick="importAllJson()">このJSONでデータを復元</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 7: HISTORY DETAIL MODAL
+       ========================================================================= -->
+  <div id="history-detail-modal" class="modal-backdrop center" onclick="closeHistoryDetailModal()">
+    <div class="modal-dialog" onclick="event.stopPropagation()">
+      <div class="sheet-header">
+        <div>
+          <span id="hd-meta" class="badge badge-blue">2026/12/12</span>
+          <h2 id="hd-title" class="sheet-title">ラウンド詳細</h2>
+        </div>
+        <button class="icon-btn" onclick="closeHistoryDetailModal()" aria-label="閉じる">✕</button>
+      </div>
+      <div id="hd-body"></div>
+      <div class="grid-2">
+        <button class="btn-danger-outline" id="hd-delete-btn">この履歴を削除</button>
+        <button class="btn-secondary" onclick="closeHistoryDetailModal()">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // =========================================================================
+    // 1. STORAGE KEYS & INITIAL COURSE DATA (大厚木CC 桜コース)
+    // =========================================================================
+    const STORAGE_KEY_DATA = 'golfgps_pro_data_v1';
+    const STORAGE_KEY_GH   = 'golfgps_pro_gh_v1';
+
+    function createSakuraCourse() {
+      // 中心座標: lat 35.4852, lng 139.3228 周辺に18ホールの初期枠を配置
+      const baseLat = 35.4852, baseLng = 139.3228;
+      const meta = [
+        { num:1,  par:4, yard:372, shape:'右ドッグ', terrain:'打ち上げ' },
+        { num:2,  par:5, yard:515, shape:'ストレート', terrain:'平坦' },
+        { num:3,  par:3, yard:158, shape:'ストレート', terrain:'打ち下ろし' },
+        { num:4,  par:4, yard:388, shape:'左ドッグ', terrain:'平坦' },
+        { num:5,  par:4, yard:345, shape:'ストレート', terrain:'打ち上げ' },
+        { num:6,  par:4, yard:405, shape:'右ドッグ', terrain:'平坦' },
+        { num:7,  par:3, yard:142, shape:'ストレート', terrain:'池・谷越え' },
+        { num:8,  par:5, yard:498, shape:'左ドッグ', terrain:'打ち下ろし' },
+        { num:9,  par:4, yard:365, shape:'ストレート', terrain:'打ち上げ' },
+        { num:10, par:4, yard:380, shape:'ストレート', terrain:'打ち下ろし' },
+        { num:11, par:4, yard:355, shape:'右ドッグ', terrain:'平坦' },
+        { num:12, par:3, yard:165, shape:'ストレート', terrain:'打ち上げ' },
+        { num:13, par:5, yard:528, shape:'ストレート', terrain:'平坦' },
+        { num:14, par:4, yard:392, shape:'左ドッグ', terrain:'打ち上げ' },
+        { num:15, par:4, yard:340, shape:'ストレート', terrain:'打ち下ろし' },
+        { num:16, par:3, yard:148, shape:'ストレート', terrain:'池・谷越え' },
+        { num:17, par:4, yard:376, shape:'右ドッグ', terrain:'平坦' },
+        { num:18, par:5, yard:510, shape:'ストレート', terrain:'打ち上げ' }
+      ];
+      return {
+        id: 'c_oatsugi_sakura',
+        name: '大厚木カントリークラブ 桜コース',
+        center: { lat: baseLat, lng: baseLng },
+        holes: meta.map((m, i) => {
+          const angle = (i / 18) * Math.PI * 2;
+          const r = 0.0022;
+          const gLat = +(baseLat + Math.sin(angle) * r).toFixed(6);
+          const gLng = +(baseLng + Math.cos(angle) * r * 1.2).toFixed(6);
+          return {
+            ...m,
+            greenA: { lat: gLat, lng: gLng },
+            greenB: { lat: +(gLat + 0.00018).toFixed(6), lng: +(gLng + 0.00022).toFixed(6) },
+            configured: true
+          };
+        })
+      };
+    }
+
+    function createBlankHoles(centerLat, centerLng, configured = false) {
+      const pars = [4,4,3,5,4,4,3,5,4, 4,5,3,4,4,3,4,5,4];
+      return pars.map((par, i) => ({
+        num: i + 1,
+        par,
+        yard: par === 3 ? 155 : par === 5 ? 505 : 370,
+        shape: 'ストレート',
+        terrain: '平坦',
+        greenA: { lat: +(centerLat + (i * 0.0001)).toFixed(6), lng: +(centerLng).toFixed(6) },
+        greenB: { lat: +(centerLat + (i * 0.0001) + 0.00015).toFixed(6), lng: +(centerLng + 0.00018).toFixed(6) },
+        configured
+      }));
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & LOCALSTORAGE PERSISTENCE (AUTO-RESUME)
+    // =========================================================================
+    const state = {
+      isPlaying: false,
+      currentView: 'home',
+      theme: 'dark',
+      mapLayerType: 'osm', // 'osm' (カートナビ風) | 'esri' (航空写真)
+      courses: [createSakuraCourse()],
+      activeCourseId: 'c_oatsugi_sakura',
+      setup: { startCourse: 'OUT', activeGreen: 'A', weather: '晴', wind: '弱' },
+      currentHoleNum: 1,
+      editorHoleNum: 1,
+      editorPinTarget: 'A',
+      // Post-correction pending state for the previous shot
+      pendingCorr: { count: 1, ob: 0, pen: 0, pre4: false },
+      // Active round data: activeRound[holeNum] = { shots, history, putts, completed, gir }
+      activeRound: {},
+      endRoundDraft: {},
+      roundHistory: [],
+      // GPS state
+      gps: {
+        lat: 35.4852,
+        lng: 139.3228,
+        accuracy: null,
+        manualLocked: false,
+        watchId: null,
+        status: 'waiting' // 'waiting' | 'ok' | 'manual' | 'error'
+      }
+    };
+
+    const ghConfig = { owner: '', repo: '', branch: 'main', path: 'data/golf-log.json', pat: '' };
+
+    function saveStateToLocal() {
+      try {
+        const payload = {
+          isPlaying: state.isPlaying,
+          theme: state.theme,
+          mapLayerType: state.mapLayerType,
+          courses: state.courses,
+          activeCourseId: state.activeCourseId,
+          setup: state.setup,
+          currentHoleNum: state.currentHoleNum,
+          pendingCorr: state.pendingCorr,
+          activeRound: state.activeRound,
+          roundHistory: state.roundHistory
+        };
+        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(payload));
+      } catch (e) {
+        console.warn('localStorage save failed', e);
+      }
+    }
+
+    function loadStateFromLocal() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DATA);
+        if (raw) {
+          const d = JSON.parse(raw);
+          if (Array.isArray(d.courses) && d.courses.length > 0) state.courses = d.courses;
+          if (d.activeCourseId) state.activeCourseId = d.activeCourseId;
+          if (d.setup) state.setup = { ...state.setup, ...d.setup };
+          if (typeof d.isPlaying === 'boolean') state.isPlaying = d.isPlaying;
+          if (d.theme) state.theme = d.theme;
+          if (d.mapLayerType) state.mapLayerType = d.mapLayerType;
+          if (d.currentHoleNum) state.currentHoleNum = d.currentHoleNum;
+          if (d.pendingCorr) state.pendingCorr = { ...state.pendingCorr, ...d.pendingCorr };
+          if (d.activeRound) state.activeRound = d.activeRound;
+          if (Array.isArray(d.roundHistory)) state.roundHistory = d.roundHistory;
+        }
+        const ghRaw = localStorage.getItem(STORAGE_KEY_GH);
+        if (ghRaw) Object.assign(ghConfig, JSON.parse(ghRaw));
+      } catch (e) {
+        console.warn('localStorage load failed', e);
+      }
+      document.documentElement.setAttribute('data-theme', state.theme);
+    }
+
+    // =========================================================================
+    // 3. MATH (HAVERSINE YARDS) & HELPERS
+    // =========================================================================
+    function haversineYards(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = deg => deg * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      const meters = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(meters * 1.09361);
+    }
+
+    function getActiveCourse() {
+      return state.courses.find(c => c.id === state.activeCourseId) || state.courses[0];
+    }
+
+    function getHole(num) {
+      const c = getActiveCourse();
+      return c.holes.find(h => h.num === num) || c.holes[0];
+    }
+
+    function getHoleRecord(num) {
+      if (!state.activeRound[num]) {
+        state.activeRound[num] = { shots: [], history: [], putts: null, completed: false, gir: false };
+      }
+      return state.activeRound[num];
+    }
+
+    function calcShotEntryStrokes(s) {
+      const base = s.count || 1;
+      const obAdd = (s.ob || 0) * 2;
+      const penAdd = (s.pen || 0);
+      const pre4Add = s.pre4 ? 2 : 0;
+      return base + obAdd + penAdd + pre4Add;
+    }
+
+    function calcTotalStrokes(shots) {
+      return shots.reduce((sum, s) => sum + calcShotEntryStrokes(s), 0);
+    }
+
+    function getEffectiveStrokesWithPending(rec) {
+      if (rec.shots.length === 0) return 0;
+      const clone = rec.shots.map(s => ({ ...s }));
+      const last = clone[clone.length - 1];
+      const p = state.pendingCorr;
+      last.count = p.count;
+      last.ob = p.ob;
+      last.pen = p.pen;
+      last.pre4 = p.pre4;
+      return calcTotalStrokes(clone);
+    }
+
+    function resetPendingCorr() {
+      state.pendingCorr = { count: 1, ob: 0, pen: 0, pre4: false };
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+    }
+
+    // =========================================================================
+    // 4. LEAFLET MAP ENGINE (PLAY MAP & EDITOR MAP)
+    // =========================================================================
+    let playMap = null, playTileLayer = null, playOverlayGroup = null;
+    let editorMap = null, editorTileLayer = null, editorOverlayGroup = null;
+
+    function createTileLayer(type) {
+      if (type === 'esri') {
+        return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          maxZoom: 19,
+          attribution: 'Esri'
+        });
+      }
+      return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: 'OSM'
+      });
+    }
+
+    function updateLayerLabels() {
+      const txt = state.mapLayerType === 'osm' ? '地図: カートナビ風' : '地図: 航空写真';
+      const el1 = document.getElementById('play-layer-label');
+      const el2 = document.getElementById('editor-layer-label');
+      if (el1) el1.textContent = txt;
+      if (el2) el2.textContent = txt;
+    }
+
+    function toggleMapLayer() {
+      state.mapLayerType = state.mapLayerType === 'osm' ? 'esri' : 'osm';
+      saveStateToLocal();
+      updateLayerLabels();
+
+      if (playMap && playTileLayer) {
+        playMap.removeLayer(playTileLayer);
+        playTileLayer = createTileLayer(state.mapLayerType).addTo(playMap);
+      }
+      if (editorMap && editorTileLayer) {
+        editorMap.removeLayer(editorTileLayer);
+        editorTileLayer = createTileLayer(state.mapLayerType).addTo(editorMap);
+      }
+      showToast(state.mapLayerType === 'osm' ? 'カートナビ風（軽量OSM）に切替' : '航空写真（Esri）に切替');
+    }
+
+    function initPlayMapIfNeeded() {
+      if (playMap) return;
+      const hole = getHole(state.currentHoleNum);
+      playMap = L.map('play-leaflet-map', {
+        zoomControl: false,
+        attributionControl: false
+      }).setView([hole.greenA.lat, hole.greenA.lng], 17);
+
+      playTileLayer = createTileLayer(state.mapLayerType).addTo(playMap);
+      playOverlayGroup = L.layerGroup().addTo(playMap);
+
+      // Map tap -> manual player position override (locks auto GPS)
+      playMap.on('click', (e) => {
+        state.gps.lat = e.latlng.lat;
+        state.gps.lng = e.latlng.lng;
+        state.gps.manualLocked = true;
+        state.gps.status = 'manual';
+        renderPlayView();
+        showToast('現在地を手動補正しました（GPSロック中）');
+      });
+      updateLayerLabels();
+    }
+
+    function initEditorMapIfNeeded() {
+      if (editorMap) return;
+      const hole = getHole(state.editorHoleNum);
+      editorMap = L.map('editor-leaflet-map', {
+        zoomControl: true,
+        attributionControl: false
+      }).setView([hole.greenA.lat, hole.greenA.lng], 17);
+
+      editorTileLayer = createTileLayer(state.mapLayerType).addTo(editorMap);
+      editorOverlayGroup = L.layerGroup().addTo(editorMap);
+
+      editorMap.on('click', (e) => {
+        const h = getHole(state.editorHoleNum);
+        const pos = { lat: +e.latlng.lat.toFixed(6), lng: +e.latlng.lng.toFixed(6) };
+        if (state.editorPinTarget === 'A') h.greenA = pos;
+        else h.greenB = pos;
+        h.configured = true;
+        saveStateToLocal();
+        renderCourseEditor();
+        showToast(`H${h.num} ${state.editorPinTarget}グリーン座標を更新`);
+      });
+      updateLayerLabels();
+    }
+
+    function playMapZoom(delta) {
+      if (!playMap) return;
+      playMap.setZoom(playMap.getZoom() + delta);
+    }
+
+    function fitPlayMapBounds() {
+      if (!playMap) return;
+      const hole = getHole(state.currentHoleNum);
+      const target = state.setup.activeGreen === 'A' ? hole.greenA : hole.greenB;
+      const pts = [[target.lat, target.lng], [state.gps.lat, state.gps.lng]];
+      const bounds = L.latLngBounds(pts);
+      playMap.fitBounds(bounds, { padding: [45, 45], maxZoom: 18 });
+    }
+
+    function drawPlayMapOverlays() {
+      if (!playMap || !playOverlayGroup) return;
+      playOverlayGroup.clearLayers();
+
+      const hole = getHole(state.currentHoleNum);
+      const rec = getHoleRecord(state.currentHoleNum);
+      const isA = state.setup.activeGreen === 'A';
+      const target = isA ? hole.greenA : hole.greenB;
+
+      // Green A & B pins
+      const iconA = L.divIcon({ className: '', html: `<div class="lf-green-marker ${isA ? 'active' : ''}">A</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+      const iconB = L.divIcon({ className: '', html: `<div class="lf-green-marker ${!isA ? 'active' : ''}">B</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+      L.marker([hole.greenA.lat, hole.greenA.lng], { icon: iconA }).addTo(playOverlayGroup);
+      L.marker([hole.greenB.lat, hole.greenB.lng], { icon: iconB }).addTo(playOverlayGroup);
+
+      // Shot trajectory polyline & labeled markers
+      if (rec.shots.length > 0) {
+        const latlngs = [];
+        let run = 0;
+        rec.shots.forEach((s) => {
+          const prev = run;
+          const added = calcShotEntryStrokes(s);
+          run += added;
+          if (s.lat != null && s.lng != null) {
+            latlngs.push([s.lat, s.lng]);
+            let lbl = added > 1 ? `${prev + 1}-${run}` : `${run}`;
+            if (s.ob > 0) lbl += ` OB`;
+            if (s.pre4) lbl += ` P4`;
+            const sIcon = L.divIcon({ className: '', html: `<div class="lf-shot-marker">${lbl}</div>`, iconSize: [44, 18], iconAnchor: [22, 9] });
+            L.marker([s.lat, s.lng], { icon: sIcon }).addTo(playOverlayGroup);
+          }
+        });
+        if (latlngs.length >= 2) {
+          L.polyline(latlngs, { color: '#F59E0B', weight: 3, opacity: 0.9 }).addTo(playOverlayGroup);
+        }
+      }
+
+      // Dashed line from Player to active Green
+      L.polyline([[state.gps.lat, state.gps.lng], [target.lat, target.lng]], {
+        color: '#FFFFFF', weight: 2, dashArray: '6, 6', opacity: 0.9
+      }).addTo(playOverlayGroup);
+
+      // Player marker
+      const pIcon = L.divIcon({
+        className: '',
+        html: `<div class="lf-player-marker ${state.gps.manualLocked ? 'manual' : ''}"></div>`,
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+      L.marker([state.gps.lat, state.gps.lng], { icon: pIcon }).addTo(playOverlayGroup);
+    }
+
+    // =========================================================================
+    // 5. REAL GPS WATCHING & POWER-SAVING VISIBILITY CONTROL
+    // =========================================================================
+    function startGpsWatch() {
+      if (!('geolocation' in navigator)) {
+        state.gps.status = 'error';
+        updateGpsBadgeUI();
+        return;
+      }
+      if (state.gps.watchId !== null) return;
+
+      state.gps.watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          state.gps.accuracy = Math.round(pos.coords.accuracy);
+          if (!state.gps.manualLocked) {
+            state.gps.lat = pos.coords.latitude;
+            state.gps.lng = pos.coords.longitude;
+            state.gps.status = 'ok';
+            if (state.currentView === 'play') renderPlayView();
+          }
+          updateGpsBadgeUI();
+        },
+        () => {
+          if (!state.gps.manualLocked) state.gps.status = 'error';
+          updateGpsBadgeUI();
+        },
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function stopGpsWatch() {
+      if (state.gps.watchId !== null && 'geolocation' in navigator) {
+        navigator.geolocation.clearWatch(state.gps.watchId);
+        state.gps.watchId = null;
+      }
+    }
+
+    function resumeAutoGps() {
+      state.gps.manualLocked = false;
+      state.gps.status = 'waiting';
+      stopGpsWatch();
+      startGpsWatch();
+      renderPlayView();
+      showToast('GPS自動測位に戻しました');
+    }
+
+    function updateGpsBadgeUI() {
+      const pill = document.getElementById('play-gps-pill');
+      const btnResume = document.getElementById('btn-gps-resume');
+      if (!pill) return;
+
+      btnResume.classList.toggle('show', state.gps.manualLocked);
+      pill.classList.remove('manual', 'offline');
+
+      if (state.gps.manualLocked) {
+        pill.textContent = '手動固定';
+        pill.classList.add('manual');
+      } else if (state.gps.status === 'ok' && state.gps.accuracy !== null) {
+        pill.textContent = `GPS ±${state.gps.accuracy}m`;
+      } else if (state.gps.status === 'error') {
+        pill.textContent = 'GPS 未取得';
+        pill.classList.add('offline');
+      } else {
+        pill.textContent = 'GPS 測位中...';
+      }
+    }
+
+    // Power-saving: pause GPS when tab/PWA is backgrounded, resume on foreground
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        stopGpsWatch();
+      } else if (document.visibilityState === 'visible' && state.isPlaying) {
+        startGpsWatch();
+      }
+    });
+
+    // =========================================================================
+    // 6. MODE & VIEW NAVIGATION
+    // =========================================================================
+    function syncAppModeUI() {
+      const playing = state.isPlaying;
+      const course = getActiveCourse();
+
+      document.getElementById('header-course-name').textContent = course.name;
+      document.getElementById('header-brand-dot').classList.toggle('playing', playing);
+
+      const modeBadge = document.getElementById('header-mode-badge');
+      modeBadge.textContent = playing ? `${state.setup.activeGreen}G` : '待機中';
+      modeBadge.className = playing ? 'badge badge-green' : 'badge';
+
+      document.getElementById('header-score-btn').disabled = !playing;
+
+      const nav = document.getElementById('bottom-nav');
+      nav.classList.toggle('playing-mode', playing);
+      nav.querySelectorAll('.nav-item').forEach(btn => {
+        btn.disabled = playing;
+        btn.classList.toggle('locked', playing);
+      });
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      saveStateToLocal();
+      showToast(state.theme === 'light' ? 'ライトモード（屋外高コントラスト）' : 'ダークモードに切替');
+    }
+
+    function switchView(viewName) {
+      if (state.isPlaying && viewName !== 'play') return;
+
+      state.currentView = viewName;
+      document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+      const target = document.getElementById('view-' + viewName);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', !state.isPlaying && btn.dataset.nav === viewName);
+      });
+
+      syncAppModeUI();
+
+      if (viewName === 'home') renderHomeView();
+      if (viewName === 'course') {
+        renderCourseEditor();
+        setTimeout(() => { initEditorMapIfNeeded(); editorMap.invalidateSize(); renderCourseEditorMap(); }, 60);
+      }
+      if (viewName === 'play') {
+        startGpsWatch();
+        renderPlayView();
+        setTimeout(() => { initPlayMapIfNeeded(); playMap.invalidateSize(); drawPlayMapOverlays(); fitPlayMapBounds(); }, 60);
+      }
+      if (viewName === 'analytics') renderAnalyticsView();
+    }
+
+    // =========================================================================
+    // 7. ROUND SETUP -> START PLAYING
+    // =========================================================================
+    function openRoundSetupModal() {
+      document.getElementById('setup-modal-course').textContent = getActiveCourse().name;
+      renderSetupModalButtons();
+      document.getElementById('setup-modal').classList.add('open');
+    }
+
+    function closeRoundSetupModal() {
+      document.getElementById('setup-modal').classList.remove('open');
+    }
+
+    function renderSetupModalButtons() {
+      document.querySelectorAll('[data-setup-start]').forEach(b => b.classList.toggle('active', b.dataset.setupStart === state.setup.startCourse));
+      document.querySelectorAll('[data-setup-green]').forEach(b => b.classList.toggle('active', b.dataset.setupGreen === state.setup.activeGreen));
+      document.querySelectorAll('[data-setup-weather]').forEach(b => b.classList.toggle('active', b.dataset.setupWeather === state.setup.weather));
+      document.querySelectorAll('[data-setup-wind]').forEach(b => b.classList.toggle('active', b.dataset.setupWind === state.setup.wind));
+    }
+
+    function setSetup(k, v) {
+      state.setup[k] = v;
+      renderSetupModalButtons();
+    }
+
+    function startPlayingMode() {
+      closeRoundSetupModal();
+      state.isPlaying = true;
+      state.activeRound = {};
+      state.currentHoleNum = state.setup.startCourse === 'OUT' ? 1 : 10;
+      resetPendingCorr();
+      const hole = getHole(state.currentHoleNum);
+      if (state.gps.status !== 'ok') {
+        state.gps.lat = hole.greenA.lat - 0.0025;
+        state.gps.lng = hole.greenA.lng;
+      }
+      saveStateToLocal();
+      switchView('play');
+      showToast(`${state.setup.startCourse} / ${state.setup.activeGreen}グリーンで開始`);
+    }
+
+    // =========================================================================
+    // 8. PLAY VIEW & POST-CORRECTION LOGIC
+    // =========================================================================
+    function renderPlayView() {
+      const hole = getHole(state.currentHoleNum);
+      const rec = getHoleRecord(state.currentHoleNum);
+      const hasPrev = rec.shots.length > 0;
+      if (!hasPrev) resetPendingCorr();
+
+      const p = state.pendingCorr;
+      const effectiveBeforeNow = getEffectiveStrokesWithPending(rec);
+      const nextStrokeNum = effectiveBeforeNow + 1;
+      const target = state.setup.activeGreen === 'A' ? hole.greenA : hole.greenB;
+      const remYd = haversineYards(state.gps.lat, state.gps.lng, target.lat, target.lng);
+
+      document.getElementById('play-hole-num').textContent = `H${hole.num}`;
+      document.getElementById('play-hole-meta').textContent = `Par${hole.par}・${hole.shape}・${hole.terrain}`;
+      document.getElementById('play-green-label').textContent = `${state.setup.activeGreen}グリーン中心まで`;
+      document.getElementById('play-remaining-yd').textContent = remYd > 999 ? '999+' : remYd;
+      document.getElementById('play-current-stroke').textContent = `${nextStrokeNum}打目`;
+
+      // Total score across completed holes
+      let totScore = 0, totPar = 0;
+      Object.keys(state.activeRound).forEach(k => {
+        const r = state.activeRound[k];
+        if (r.completed) {
+          const h = getHole(Number(k));
+          totScore += calcTotalStrokes(r.shots) + (r.putts || 0);
+          totPar += h.par;
+        }
+      });
+      const diff = totScore - totPar;
+      const diffStr = diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : `${diff}`);
+      document.getElementById('play-total-score').textContent = `${diffStr} (${totScore})`;
+
+      updateGpsBadgeUI();
+      drawPlayMapOverlays();
+
+      // Post-correction UI (disabled before 1st shot)
+      const corrBox = document.getElementById('prev-corr-box');
+      const corrPreview = document.getElementById('prev-corr-preview');
+      corrBox.classList.toggle('disabled', !hasPrev);
+
+      document.querySelectorAll('.corr-pill').forEach(btn => {
+        const v = Number(btn.dataset.corr);
+        btn.disabled = !hasPrev;
+        btn.classList.remove('active', 'active-default');
+        if (hasPrev && v === p.count) btn.classList.add(v === 1 ? 'active-default' : 'active');
+      });
+
+      const btnOb = document.getElementById('btn-corr-ob');
+      const btnPen = document.getElementById('btn-corr-pen');
+      const btnPre4 = document.getElementById('btn-corr-pre4');
+      btnOb.disabled = !hasPrev;
+      btnPen.disabled = !hasPrev;
+      btnPre4.disabled = !hasPrev;
+
+      btnOb.classList.toggle('active', hasPrev && p.ob > 0);
+      btnOb.textContent = p.ob > 0 ? `OB×${p.ob} (+${p.ob * 2})` : 'OB (+2)';
+
+      btnPen.classList.toggle('active', hasPrev && p.pen > 0);
+      btnPen.textContent = p.pen > 0 ? `ペナ (+${p.pen})` : 'ペナ (+1)';
+
+      btnPre4.classList.toggle('active', hasPrev && p.pre4);
+      btnPre4.textContent = p.pre4 ? 'プレ4 ON' : 'プレ4';
+
+      const hasAnyCorr = hasPrev && (p.count > 1 || p.ob > 0 || p.pen > 0 || p.pre4);
+      if (!hasPrev) {
+        corrPreview.textContent = '1打目記録前は補正不要';
+        corrPreview.className = 'prev-corr-preview muted';
+      } else if (!hasAnyCorr) {
+        corrPreview.textContent = `前回地点: 1打のまま ／ 次: ${nextStrokeNum}打目`;
+        corrPreview.className = 'prev-corr-preview muted';
+      } else {
+        const prevBase = calcTotalStrokes(rec.shots.slice(0, -1));
+        const tags = [];
+        if (p.ob > 0) tags.push(`OB${p.ob}`);
+        if (p.pen > 0) tags.push(`ペナ${p.pen}`);
+        if (p.pre4) tags.push('プレ4');
+        const tagStr = tags.length ? `(${tags.join('・')})` : '';
+        corrPreview.textContent = `前回: ${prevBase + 1}-${effectiveBeforeNow}打${tagStr} ／ 次: ${nextStrokeNum}打目`;
+        corrPreview.className = 'prev-corr-preview';
+      }
+
+      document.getElementById('btn-shot-sub').textContent =
+        hasAnyCorr ? `前回補正確定＋現在地に ${nextStrokeNum}打目` : `現在地に ${nextStrokeNum}打目 を記録`;
+
+      // Shot log pills
+      let run = 0;
+      document.getElementById('play-shot-log').innerHTML = rec.shots.map(s => {
+        const prev = run;
+        const added = calcShotEntryStrokes(s);
+        run += added;
+        let lbl = added > 1 ? `${prev + 1}-${run}打` : `${run}打`;
+        let bg = '#3FB950', fg = '#041309';
+        if (s.ob > 0) { lbl += `(OB${s.ob})`; bg = '#F85149'; fg = '#FFF'; }
+        else if (s.pre4) { lbl += '(プレ4)'; bg = '#A371F7'; fg = '#FFF'; }
+        else if (s.pen > 0) { lbl += `(+${s.pen}P)`; bg = '#F0883E'; fg = '#FFF'; }
+        else if (added > 1) { bg = '#E3A008'; fg = '#1A1200'; }
+        return `<span class="shot-pill" style="background:${bg};color:${fg};">${lbl}</span>`;
+      }).join('');
+    }
+
+    function setPrevCorrection(val) {
+      state.pendingCorr.count = val;
+      saveStateToLocal();
+      renderPlayView();
+    }
+
+    function cycleObCorrection() {
+      state.pendingCorr.ob = (state.pendingCorr.ob + 1) % 4; // 0 -> 1 -> 2 -> 3 -> 0
+      saveStateToLocal();
+      renderPlayView();
+    }
+
+    function cyclePenaltyCorrection() {
+      state.pendingCorr.pen = (state.pendingCorr.pen + 1) % 3; // 0 -> 1 -> 2 -> 0
+      saveStateToLocal();
+      renderPlayView();
+    }
+
+    function togglePre4Correction() {
+      state.pendingCorr.pre4 = !state.pendingCorr.pre4;
+      saveStateToLocal();
+      renderPlayView();
+    }
+
+    function saveHoleHistorySnapshot(rec) {
+      rec.history.push(JSON.stringify({ shots: rec.shots, putts: rec.putts, completed: rec.completed, gir: rec.gir }));
+    }
+
+    function applyPendingToLastShot(rec) {
+      if (rec.shots.length === 0) return;
+      const last = rec.shots[rec.shots.length - 1];
+      last.count = state.pendingCorr.count;
+      last.ob = state.pendingCorr.ob;
+      last.pen = state.pendingCorr.pen;
+      last.pre4 = state.pendingCorr.pre4;
+    }
+
+    function recordShot() {
+      const rec = getHoleRecord(state.currentHoleNum);
+      saveHoleHistorySnapshot(rec);
+      applyPendingToLastShot(rec);
+
+      rec.completed = false;
+      rec.shots.push({
+        lat: state.gps.lat,
+        lng: state.gps.lng,
+        count: 1, ob: 0, pen: 0, pre4: false
+      });
+
+      resetPendingCorr();
+      saveStateToLocal();
+      const totalNow = calcTotalStrokes(rec.shots);
+      showToast(`${totalNow}打目を記録しました`);
+      renderPlayView();
+    }
+
+    function undoLastAction() {
+      const rec = getHoleRecord(state.currentHoleNum);
+      if (!rec.history || rec.history.length === 0) {
+        showToast('戻す操作がありません');
+        return;
+      }
+      const prev = JSON.parse(rec.history.pop());
+      rec.shots = prev.shots;
+      rec.putts = prev.putts;
+      rec.completed = prev.completed;
+      rec.gir = prev.gir;
+      resetPendingCorr();
+      saveStateToLocal();
+      showToast('直前の操作を1つ戻しました');
+      renderPlayView();
+    }
+
+    function changeHole(delta) {
+      let next = state.currentHoleNum + delta;
+      if (next < 1) next = 18;
+      if (next > 18) next = 1;
+      jumpToHole(next);
+    }
+
+    function jumpToHole(num) {
+      state.currentHoleNum = num;
+      resetPendingCorr();
+      saveStateToLocal();
+      renderPlayView();
+      fitPlayMapBounds();
+    }
+
+    // =========================================================================
+    // 9. PUTT SHEET & SCORECARD MODAL
+    // =========================================================================
+    function openPuttSheet() {
+      const hole = getHole(state.currentHoleNum);
+      const rec = getHoleRecord(state.currentHoleNum);
+      const strokes = Math.max(1, getEffectiveStrokesWithPending(rec));
+      const isGir = strokes <= (hole.par - 2);
+
+      const badge = document.getElementById('putt-gir-badge');
+      badge.textContent = isGir ? 'パーオン達成！' : (strokes <= hole.par - 1 ? 'ボギーオン' : 'ホールアウト');
+      badge.className = isGir ? 'badge badge-green' : 'badge badge-gold';
+
+      document.getElementById('putt-sheet-sub').textContent = `H${hole.num} (Par${hole.par}) / ${strokes}打でグリーンオン`;
+      document.getElementById('putt-modal').classList.add('open');
+    }
+
+    function closePuttSheet() {
+      document.getElementById('putt-modal').classList.remove('open');
+    }
+
+    function completeHole(putts) {
+      const hole = getHole(state.currentHoleNum);
+      const rec = getHoleRecord(state.currentHoleNum);
+      saveHoleHistorySnapshot(rec);
+
+      if (rec.shots.length > 0) {
+        applyPendingToLastShot(rec);
+      } else {
+        rec.shots.push({ lat: state.gps.lat, lng: state.gps.lng, count: 1, ob: 0, pen: 0, pre4: false });
+      }
+
+      const strokes = calcTotalStrokes(rec.shots);
+      rec.putts = putts;
+      rec.completed = true;
+      rec.gir = strokes <= (hole.par - 2);
+      resetPendingCorr();
+      saveStateToLocal();
+      closePuttSheet();
+
+      showToast(`H${hole.num} 確定: ${strokes + putts}打 (${putts}P) → 次ホールへ`);
+      const next = state.currentHoleNum === 18 ? 1 : state.currentHoleNum + 1;
+      jumpToHole(next);
+    }
+
+    function openScorecardModal() {
+      if (!state.isPlaying) return;
+      const course = getActiveCourse();
+      document.getElementById('scorecard-title').textContent = `${course.name} スコア表`;
+
+      const buildHalf = (label, start, end) => {
+        let parSum = 0, scoreSum = 0, puttSum = 0, hasAny = false;
+        let rows = '';
+        for (let n = start; n <= end; n++) {
+          const h = getHole(n);
+          const r = state.activeRound[n];
+          parSum += h.par;
+          let sc = '-', pt = '-', gir = '-';
+          if (r && r.completed) {
+            const s = calcTotalStrokes(r.shots) + (r.putts || 0);
+            scoreSum += s; puttSum += (r.putts || 0); hasAny = true;
+            sc = `<strong>${s}</strong>`; pt = r.putts; gir = r.gir ? '○' : '×';
+          }
+          rows += `<tr class="clickable-row" onclick="closeScorecardModal(); jumpToHole(${n});">
+            <td><strong>H${n}</strong></td><td>${h.par}</td><td>${sc}</td><td>${pt}</td><td>${gir}</td>
+          </tr>`;
+        }
+        rows += `<tr class="total-row"><td>${label}</td><td>${parSum}</td><td>${hasAny ? scoreSum : '-'}</td><td>${hasAny ? puttSum : '-'}</td><td>-</td></tr>`;
+        return { rows, parSum, scoreSum, puttSum, hasAny };
+      };
+
+      const out = buildHalf('OUT', 1, 9);
+      const inn = buildHalf('IN', 10, 18);
+      const totHas = out.hasAny || inn.hasAny;
+
+      document.getElementById('scorecard-body').innerHTML = `
+        <table class="score-table">
+          <thead><tr><th>HOLE</th><th>PAR</th><th>SCORE</th><th>PUTT</th><th>GIR</th></tr></thead>
+          <tbody>
+            ${out.rows}
+            ${inn.rows}
+            <tr class="total-row">
+              <td>TOTAL</td><td>${out.parSum + inn.parSum}</td>
+              <td>${totHas ? out.scoreSum + inn.scoreSum : '-'}</td>
+              <td>${totHas ? out.puttSum + inn.puttSum : '-'}</td><td>-</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+      document.getElementById('scorecard-modal').classList.add('open');
+    }
+
+    function closeScorecardModal() {
+      document.getElementById('scorecard-modal').classList.remove('open');
+    }
+
+    // =========================================================================
+    // 10. END ROUND / BATCH SCORE REGISTRATION
+    // =========================================================================
+    function openEndRoundSheet() {
+      const course = getActiveCourse();
+      state.endRoundDraft = {};
+      course.holes.forEach(h => {
+        const r = state.activeRound[h.num];
+        if (r && r.completed) {
+          const obCount = r.shots.reduce((a, s) => a + (s.ob || 0) + (s.pre4 ? 1 : 0), 0);
+          state.endRoundDraft[h.num] = {
+            score: calcTotalStrokes(r.shots) + (r.putts || 0),
+            putts: r.putts || 0,
+            ob: obCount
+          };
+        } else {
+          state.endRoundDraft[h.num] = { score: null, putts: null, ob: 0 };
+        }
+      });
+      toggleDiscardConfirm(false);
+      renderEndRoundTable();
+      document.getElementById('end-round-modal').classList.add('open');
+    }
+
+    function closeEndRoundSheet() {
+      document.getElementById('end-round-modal').classList.remove('open');
+    }
+
+    function toggleDiscardConfirm(show) {
+      document.getElementById('discard-confirm-box').classList.toggle('open', show);
+      document.getElementById('btn-discard-trigger').style.display = show ? 'none' : 'flex';
+    }
+
+    function stepDraft(holeNum, field, delta) {
+      const h = getHole(holeNum);
+      const d = state.endRoundDraft[holeNum];
+      if (field === 'score') {
+        if (d.score === null) { d.score = h.par; if (d.putts === null) d.putts = 2; }
+        else d.score = Math.max(1, Math.min(20, d.score + delta));
+      } else if (field === 'putts') {
+        if (d.putts === null) { d.putts = 2; if (d.score === null) d.score = h.par; }
+        else d.putts = Math.max(0, Math.min(9, d.putts + delta));
+      }
+      renderEndRoundTable();
+    }
+
+    function clearDraftHole(holeNum) {
+      state.endRoundDraft[holeNum] = { score: null, putts: null, ob: 0 };
+      renderEndRoundTable();
+    }
+
+    function renderEndRoundTable() {
+      let filled = 0, totScore = 0, totPutts = 0;
+      const buildHalf = (label, start, end) => {
+        let rows = `<tr class="total-row"><td colspan="4" style="text-align:left; padding-left:8px;">${label} (${start}H〜${end}H)</td></tr>`;
+        for (let n = start; n <= end; n++) {
+          const h = getHole(n);
+          const d = state.endRoundDraft[n];
+          const hasVal = d.score !== null;
+          if (hasVal) { filled++; totScore += d.score; totPutts += (d.putts || 0); }
+          rows += `
+            <tr>
+              <td><strong>H${n}</strong><br><span style="font-size:9px;color:var(--text-muted);">Par${h.par}</span></td>
+              <td>
+                <div class="stepper">
+                  <button class="step-btn" onclick="stepDraft(${n},'score',-1)">－</button>
+                  <span class="step-val" style="color:${hasVal ? 'var(--text-primary)' : 'var(--text-muted)'};">${hasVal ? d.score : '-'}</span>
+                  <button class="step-btn" onclick="stepDraft(${n},'score',1)">＋</button>
+                </div>
+              </td>
+              <td>
+                <div class="stepper">
+                  <button class="step-btn" onclick="stepDraft(${n},'putts',-1)">－</button>
+                  <span class="step-val" style="color:${hasVal ? 'var(--text-primary)' : 'var(--text-muted)'};">${hasVal ? (d.putts ?? 0) : '-'}</span>
+                  <button class="step-btn" onclick="stepDraft(${n},'putts',1)">＋</button>
+                </div>
+              </td>
+              <td>${hasVal ? `<button class="step-clear-btn" onclick="clearDraftHole(${n})">クリア</button>` : `<span style="font-size:10px;color:var(--text-muted);">未入力</span>`}</td>
+            </tr>
+          `;
+        }
+        return rows;
+      };
+
+      document.getElementById('end-round-table-wrap').innerHTML = `
+        <table class="score-table">
+          <thead><tr><th>HOLE</th><th>スコア</th><th>パット</th><th>操作</th></tr></thead>
+          <tbody>${buildHalf('OUT', 1, 9)}${buildHalf('IN', 10, 18)}</tbody>
+        </table>
+      `;
+      document.getElementById('er-filled-count').textContent = filled;
+      document.getElementById('er-total-score').textContent = totScore;
+      document.getElementById('er-total-putts').textContent = totPutts;
+    }
+
+    async function saveAndFinishRound() {
+      const course = getActiveCourse();
+      const holeRecords = [];
+      let totalScore = 0, totalPutts = 0, totalPar = 0, totalOb = 0;
+
+      course.holes.forEach(h => {
+        const d = state.endRoundDraft[h.num];
+        if (d && d.score !== null) {
+          holeRecords.push({
+            num: h.num, par: h.par, shape: h.shape, terrain: h.terrain,
+            score: d.score, putts: d.putts || 0, ob: d.ob || 0
+          });
+          totalScore += d.score;
+          totalPutts += (d.putts || 0);
+          totalPar += h.par;
+          totalOb += (d.ob || 0);
+        }
+      });
+
+      if (holeRecords.length === 0) {
+        showToast('1ホール以上入力してから保存してください');
+        return;
+      }
+
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')}`;
+
+      state.roundHistory.unshift({
+        id: 'r_' + Date.now(),
+        date: dateStr,
+        courseName: course.name,
+        green: state.setup.activeGreen,
+        weather: state.setup.weather,
+        wind: state.setup.wind,
+        holesPlayed: holeRecords.length,
+        totalScore, totalPutts, totalPar, totalOb,
+        holeRecords
+      });
+
+      state.isPlaying = false;
+      state.activeRound = {};
+      resetPendingCorr();
+      stopGpsWatch();
+      saveStateToLocal();
+      closeEndRoundSheet();
+      switchView('home');
+      showToast(`${holeRecords.length}H分（${totalScore}打）を保存しました`);
+
+      if (ghConfig.pat && ghConfig.owner && ghConfig.repo) {
+        await syncPushToGitHub(true);
+      }
+    }
+
+    function discardAndFinishRound() {
+      state.isPlaying = false;
+      state.activeRound = {};
+      resetPendingCorr();
+      stopGpsWatch();
+      saveStateToLocal();
+      closeEndRoundSheet();
+      switchView('home');
+      showToast('ラウンド記録を破棄してホームに戻りました');
+    }
+
+    // =========================================================================
+    // 11. HOME, COURSES, OVERPASS API & EDITOR
+    // =========================================================================
+    function renderHomeView() {
+      const course = getActiveCourse();
+      const cfg = course.holes.filter(h => h.configured !== false).length;
+
+      document.getElementById('home-active-name').textContent = course.name;
+      document.getElementById('home-active-status').textContent = `${cfg}/18H ・ 2グリーン`;
+      document.getElementById('home-course-count').textContent = `${state.courses.length}コース`;
+
+      document.getElementById('home-course-list').innerHTML = state.courses.map(c => {
+        const cnt = c.holes.filter(h => h.configured !== false).length;
+        const isSel = c.id === state.activeCourseId;
+        return `
+          <button class="course-item ${isSel ? 'selected' : ''}" onclick="selectCourse('${c.id}')">
+            <div style="min-width:0;">
+              <div class="course-item-name">${c.name}</div>
+              <div class="course-item-meta">18H / ${cnt === 18 ? '全ホール座標済' : `未設定 ${18 - cnt}H`}</div>
+            </div>
+            <span class="badge ${isSel ? 'badge-green' : ''}">${isSel ? '選択中' : '切替'}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('home-history-count').textContent = `履歴 ${state.roundHistory.length}件`;
+      const last = state.roundHistory[0];
+      document.getElementById('home-last-score').textContent = last ? last.totalScore : '-';
+      document.getElementById('home-last-putts').textContent = last ? last.totalPutts : '-';
+      document.getElementById('home-last-holes').textContent = last ? `${last.holesPlayed}H` : '-';
+    }
+
+    function selectCourse(id) {
+      state.activeCourseId = id;
+      state.editorHoleNum = 1;
+      saveStateToLocal();
+      syncAppModeUI();
+      renderHomeView();
+      showToast(`「${getActiveCourse().name}」を選択しました`);
+    }
+
+    function deleteActiveCourse() {
+      if (state.courses.length <= 1) {
+        showToast('最後の1コースは削除できません');
+        return;
+      }
+      const c = getActiveCourse();
+      state.courses = state.courses.filter(x => x.id !== c.id);
+      state.activeCourseId = state.courses[0].id;
+      state.editorHoleNum = 1;
+      saveStateToLocal();
+      renderCourseEditor();
+      showToast(`「${c.name}」を削除しました`);
+    }
+
+    function openNewCourseModal() {
+      switchNewCourseTab('osm');
+      document.getElementById('new-course-modal').classList.add('open');
+    }
+
+    function closeNewCourseModal() {
+      document.getElementById('new-course-modal').classList.remove('open');
+    }
+
+    function switchNewCourseTab(tab) {
+      ['osm', 'json', 'manual'].forEach(t => {
+        document.getElementById('nc-panel-' + t).style.display = t === tab ? 'block' : 'none';
+      });
+      document.querySelectorAll('[data-nc-tab]').forEach(b => {
+        b.classList.toggle('active', b.dataset.ncTab === tab);
+      });
+    }
+
+    async function registerCourseByOsm() {
+      const name = document.getElementById('nc-osm-name').value.trim() || 'OSM取得コース';
+      const lat = parseFloat(document.getElementById('nc-osm-lat').value) || 35.4852;
+      const lng = parseFloat(document.getElementById('nc-osm-lng').value) || 139.3228;
+      const btn = document.getElementById('btn-osm-fetch');
+      btn.disabled = true;
+      btn.textContent = 'Overpass APIから取得中...';
+
+      const holes = createBlankHoles(lat, lng, false);
+      let fetchedCount = 0;
+
+      try {
+        const query = `[out:json][timeout:12];(node["golf"="green"](around:1500,${lat},${lng});way["golf"="green"](around:1500,${lat},${lng}););out center;`;
+        const res = await fetch('https://overpass-api.de/api/interpreter', {
+          method: 'POST',
+          body: 'data=' + encodeURIComponent(query)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const elems = (data.elements || []).map(el => ({
+          lat: el.lat ?? el.center?.lat,
+          lng: el.lon ?? el.center?.lon
+        })).filter(p => p.lat && p.lng);
+
+        elems.slice(0, 18).forEach((p, idx) => {
+          holes[idx].greenA = { lat: +p.lat.toFixed(6), lng: +p.lng.toFixed(6) };
+          holes[idx].greenB = { lat: +(p.lat + 0.00015).toFixed(6), lng: +(p.lng + 0.00018).toFixed(6) };
+          holes[idx].configured = true;
+          fetchedCount++;
+        });
+      } catch (e) {
+        console.warn('Overpass fetch fallback:', e);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'OSMからグリーン座標を取得';
+      }
+
+      const id = 'c_' + Date.now();
+      state.courses.push({ id, name, center: { lat, lng }, holes });
+      state.activeCourseId = id;
+      state.editorHoleNum = 1;
+      saveStateToLocal();
+      closeNewCourseModal();
+      switchView('course');
+      showToast(fetchedCount > 0 ? `OSMから${fetchedCount}件のグリーン座標を取得しました` : 'OSM取得不可のため空18Hを作成しました');
+    }
+
+    function insertSampleJson() {
+      const sample = {
+        name: "サンプルCC 18H",
+        center: { lat: 35.4852, lng: 139.3228 },
+        holes: [
+          { num: 1, par: 4, yard: 380, shape: "ストレート", terrain: "打ち上げ", greenA: { lat: 35.4865, lng: 139.3235 }, greenB: { lat: 35.4867, lng: 139.3238 } }
+        ]
+      };
+      document.getElementById('nc-json-input').value = JSON.stringify(sample, null, 2);
+    }
+
+    function registerCourseByJson() {
+      try {
+        const raw = JSON.parse(document.getElementById('nc-json-input').value);
+        if (!raw.name) throw new Error('nameが必要です');
+        const cLat = raw.center?.lat || 35.4852;
+        const cLng = raw.center?.lng || 139.3228;
+        const holes = createBlankHoles(cLat, cLng, true);
+        if (Array.isArray(raw.holes)) {
+          raw.holes.forEach(h => {
+            const idx = (Number(h.num) || 1) - 1;
+            if (holes[idx]) {
+              holes[idx].par = Number(h.par) || holes[idx].par;
+              holes[idx].yard = Number(h.yard) || holes[idx].yard;
+              if (h.shape) holes[idx].shape = h.shape;
+              if (h.terrain) holes[idx].terrain = h.terrain;
+              if (h.greenA?.lat && h.greenA?.lng) holes[idx].greenA = h.greenA;
+              if (h.greenB?.lat && h.greenB?.lng) holes[idx].greenB = h.greenB;
+            }
+          });
+        }
+        const id = 'c_' + Date.now();
+        state.courses.push({ id, name: raw.name, center: { lat: cLat, lng: cLng }, holes });
+        state.activeCourseId = id;
+        saveStateToLocal();
+        closeNewCourseModal();
+        switchView('home');
+        showToast(`「${raw.name}」をJSONから登録しました`);
+      } catch (e) {
+        showToast('JSONの形式を確認してください');
+      }
+    }
+
+    function registerCourseManual() {
+      const name = document.getElementById('nc-manual-name').value.trim() || '手動登録コース';
+      const lat = parseFloat(document.getElementById('nc-manual-lat').value) || 35.4852;
+      const lng = parseFloat(document.getElementById('nc-manual-lng').value) || 139.3228;
+      const id = 'c_' + Date.now();
+      state.courses.push({ id, name, center: { lat, lng }, holes: createBlankHoles(lat, lng, false) });
+      state.activeCourseId = id;
+      state.editorHoleNum = 1;
+      saveStateToLocal();
+      closeNewCourseModal();
+      switchView('course');
+      showToast(`「${name}」を作成しました`);
+    }
+
+    function renderCourseEditor() {
+      const course = getActiveCourse();
+      document.getElementById('editor-course-name').textContent = course.name;
+      document.getElementById('editor-hole-grid').innerHTML = course.holes.map(h => `
+        <button class="hole-chip ${h.configured === false ? 'unset' : ''} ${h.num === state.editorHoleNum ? 'active' : ''}" onclick="selectEditorHole(${h.num})">${h.num}</button>
+      `).join('');
+
+      const hole = getHole(state.editorHoleNum);
+      document.getElementById('editor-hole-title').textContent = `H${hole.num} (${hole.num <= 9 ? 'OUT' : 'IN'})`;
+      document.getElementById('pin-target-A').className = state.editorPinTarget === 'A' ? 'badge badge-green' : 'badge';
+      document.getElementById('pin-target-B').className = state.editorPinTarget === 'B' ? 'badge badge-green' : 'badge';
+
+      document.getElementById('edit-par').value = hole.par;
+      document.getElementById('edit-yard').value = hole.yard;
+      document.getElementById('edit-shape').value = hole.shape;
+      document.getElementById('edit-terrain').value = hole.terrain;
+
+      renderCourseEditorMap();
+    }
+
+    function renderCourseEditorMap() {
+      if (!editorMap || !editorOverlayGroup) return;
+      editorOverlayGroup.clearLayers();
+      const hole = getHole(state.editorHoleNum);
+      const isA = state.editorPinTarget === 'A';
+      const iconA = L.divIcon({ className: '', html: `<div class="lf-green-marker ${isA ? 'active' : ''}">A</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+      const iconB = L.divIcon({ className: '', html: `<div class="lf-green-marker ${!isA ? 'active' : ''}">B</div>`, iconSize: [26, 26], iconAnchor: [13, 13] });
+      L.marker([hole.greenA.lat, hole.greenA.lng], { icon: iconA }).addTo(editorOverlayGroup);
+      L.marker([hole.greenB.lat, hole.greenB.lng], { icon: iconB }).addTo(editorOverlayGroup);
+      const focus = isA ? hole.greenA : hole.greenB;
+      editorMap.panTo([focus.lat, focus.lng]);
+    }
+
+    function selectEditorHole(n) { state.editorHoleNum = n; renderCourseEditor(); }
+    function stepEditorHole(d) {
+      let n = state.editorHoleNum + d;
+      if (n < 1) n = 18; if (n > 18) n = 1;
+      selectEditorHole(n);
+    }
+    function setEditorPinTarget(t) { state.editorPinTarget = t; renderCourseEditor(); }
+
+    function updateHoleMeta() {
+      const hole = getHole(state.editorHoleNum);
+      hole.par = Number(document.getElementById('edit-par').value);
+      hole.yard = Number(document.getElementById('edit-yard').value) || hole.yard;
+      hole.shape = document.getElementById('edit-shape').value;
+      hole.terrain = document.getElementById('edit-terrain').value;
+      hole.configured = true;
+      saveStateToLocal();
+      renderCourseEditor();
+    }
+
+    async function saveCourseAndSync() {
+      saveStateToLocal();
+      showToast('コース設定を端末に保存しました');
+      if (ghConfig.pat && ghConfig.owner && ghConfig.repo) {
+        await syncPushToGitHub(true);
+      }
+    }
+
+    // =========================================================================
+    // 12. GITHUB REST API SYNC & JSON EXPORT/IMPORT
+    // =========================================================================
+    function openSyncModal() {
+      document.getElementById('gh-owner').value = ghConfig.owner || '';
+      document.getElementById('gh-repo').value = ghConfig.repo || '';
+      document.getElementById('gh-branch').value = ghConfig.branch || 'main';
+      document.getElementById('gh-path').value = ghConfig.path || 'data/golf-log.json';
+      document.getElementById('gh-pat').value = ghConfig.pat || '';
+      document.getElementById('manual-import-box').style.display = 'none';
+      document.getElementById('sync-modal').classList.add('open');
+    }
+
+    function closeSyncModal() {
+      document.getElementById('sync-modal').classList.remove('open');
+    }
+
+    function saveGitHubConfig() {
+      ghConfig.owner = document.getElementById('gh-owner').value.trim();
+      ghConfig.repo = document.getElementById('gh-repo').value.trim();
+      ghConfig.branch = document.getElementById('gh-branch').value.trim() || 'main';
+      ghConfig.path = document.getElementById('gh-path').value.trim() || 'data/golf-log.json';
+      ghConfig.pat = document.getElementById('gh-pat').value.trim();
+      localStorage.setItem(STORAGE_KEY_GH, JSON.stringify(ghConfig));
+      showToast('GitHub同期設定を保存しました');
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin);
+    }
+
+    function base64ToUtf8(b64) {
+      const bin = atob(b64.replace(/\n/g, ''));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      return new TextDecoder().decode(bytes);
+    }
+
+    async function syncPushToGitHub(isAuto = false) {
+      if (!isAuto) saveGitHubConfig();
+      if (!ghConfig.owner || !ghConfig.repo || !ghConfig.pat) {
+        if (!isAuto) showToast('Owner / Repo / PAT を入力してください');
+        return;
+      }
+      const apiUrl = `https://api.github.com/repos/${ghConfig.owner}/${ghConfig.repo}/contents/${ghConfig.path}`;
+      const headers = {
+        'Authorization': `Bearer ${ghConfig.pat}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+      try {
+        let sha = undefined;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(ghConfig.branch)}`, { headers });
+        if (getRes.ok) {
+          const existing = await getRes.json();
+          sha = existing.sha;
+        }
+        const contentObj = {
+          updatedAt: new Date().toISOString(),
+          courses: state.courses,
+          roundHistory: state.roundHistory
+        };
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({
+            message: `GolfGPS sync ${new Date().toISOString()}`,
+            content: utf8ToBase64(JSON.stringify(contentObj, null, 2)),
+            branch: ghConfig.branch,
+            ...(sha ? { sha } : {})
+          })
+        });
+        if (!putRes.ok) throw new Error('HTTP ' + putRes.status);
+        showToast('GitHubへ同期（Push）しました');
+      } catch (e) {
+        showToast(isAuto ? 'ローカル保存済（GitHub自動同期はオフライン/失敗）' : 'GitHub Pushに失敗しました');
+      }
+    }
+
+    async function syncPullFromGitHub() {
+      saveGitHubConfig();
+      if (!ghConfig.owner || !ghConfig.repo || !ghConfig.pat) {
+        showToast('Owner / Repo / PAT を入力してください');
+        return;
+      }
+      const apiUrl = `https://api.github.com/repos/${ghConfig.owner}/${ghConfig.repo}/contents/${ghConfig.path}?ref=${encodeURIComponent(ghConfig.branch)}`;
+      try {
+        const res = await fetch(apiUrl, {
+          headers: { 'Authorization': `Bearer ${ghConfig.pat}`, 'Accept': 'application/vnd.github+json' }
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const file = await res.json();
+        const decoded = JSON.parse(base64ToUtf8(file.content));
+        if (Array.isArray(decoded.courses) && decoded.courses.length > 0) state.courses = decoded.courses;
+        if (Array.isArray(decoded.roundHistory)) state.roundHistory = decoded.roundHistory;
+        state.activeCourseId = state.courses[0].id;
+        saveStateToLocal();
+        closeSyncModal();
+        switchView('home');
+        showToast('GitHubからデータを復元（Pull）しました');
+      } catch (e) {
+        showToast('GitHub Pullに失敗しました（パス・PATを確認）');
+      }
+    }
+
+    function exportAllJson() {
+      const data = JSON.stringify({ courses: state.courses, roundHistory: state.roundHistory }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `golf-log-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSONファイルをダウンロードしました');
+    }
+
+    function toggleManualImportBox() {
+      const box = document.getElementById('manual-import-box');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    }
+
+    function importAllJson() {
+      try {
+        const d = JSON.parse(document.getElementById('manual-import-text').value);
+        if (Array.isArray(d.courses) && d.courses.length > 0) state.courses = d.courses;
+        if (Array.isArray(d.roundHistory)) state.roundHistory = d.roundHistory;
+        state.activeCourseId = state.courses[0].id;
+        saveStateToLocal();
+        closeSyncModal();
+        switchView('home');
+        showToast('JSONからデータを復元しました');
+      } catch (e) {
+        showToast('JSONの形式が正しくありません');
+      }
+    }
+
+    // =========================================================================
+    // 13. ANALYTICS & HISTORY DETAIL
+    // =========================================================================
+    function renderAnalyticsView() {
+      document.getElementById('an-history-badge').textContent = `${state.roundHistory.length}件`;
+      const listEl = document.getElementById('analytics-history-list');
+
+      if (state.roundHistory.length === 0) {
+        listEl.innerHTML = `<p style="font-size:12px; color:var(--text-muted); text-align:center; padding:10px 0;">まだ保存済みのラウンド履歴がありません</p>`;
+      } else {
+        listEl.innerHTML = state.roundHistory.map(r => {
+          const diff = r.totalScore - r.totalPar;
+          const diffStr = diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : `${diff}`);
+          const hBadge = r.holesPlayed < 18 ? 'badge-blue' : 'badge-green';
+          return `
+            <div class="history-item" style="cursor:pointer;" onclick="openHistoryDetail('${r.id}')">
+              <div style="min-width:0;">
+                <div style="font-size:12px; font-weight:900; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${r.courseName}</div>
+                <div style="font-size:10px; color:var(--text-secondary); margin-top:2px;">${r.date} ・ ${r.green}G ・ ${r.weather}/風:${r.wind}</div>
+              </div>
+              <div style="text-align:right; flex-shrink:0;">
+                <span class="badge ${hBadge}">${r.holesPlayed}H</span>
+                <div style="font-size:14px; font-weight:900; margin-top:2px;">${r.totalScore} <span style="font-size:10px; color:var(--text-secondary);">(${diffStr} / ${r.totalPutts}P)</span></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const allHoles = state.roundHistory.flatMap(r => r.holeRecords || []);
+      const renderBars = (elId, keys, field, isPar = false) => {
+        document.getElementById(elId).innerHTML = keys.map(k => {
+          const list = allHoles.filter(r => r[field] === k);
+          const avgOver = list.length ? (list.reduce((a, b) => a + (b.score - b.par), 0) / list.length) : 0;
+          const blowup = list.length ? Math.round((list.filter(r => (r.score - r.par) >= 2).length / list.length) * 100) : 0;
+          const pct = list.length ? Math.min(100, Math.max(8, (avgOver / 3.5) * 100)) : 0;
+          const cls = avgOver >= 2.0 ? 'danger' : (avgOver >= 1.3 ? 'warn' : '');
+          const rightText = !list.length ? 'データなし' : (isPar ? `平均 ${(k + avgOver).toFixed(1)}打 (+${avgOver.toFixed(1)})` : `+${avgOver.toFixed(1)}打 / 大叩き ${blowup}%`);
+          return `
+            <div class="bar-row">
+              <div class="bar-header"><span>${isPar ? 'Par ' + k : k}</span><span>${rightText}</span></div>
+              <div class="bar-track"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
+            </div>
+          `;
+        }).join('');
+      };
+
+      renderBars('analytics-shape-bars', ['ストレート', '左ドッグ', '右ドッグ'], 'shape');
+      renderBars('analytics-terrain-bars', ['平坦', '打ち上げ', '打ち下ろし', '池・谷越え'], 'terrain');
+      renderBars('analytics-par-bars', [3, 4, 5], 'par', true);
+
+      const latest = state.roundHistory[0];
+      const obHoles = latest ? (latest.holeRecords || []).filter(h => (h.ob || 0) > 0).map(h => `H${h.num}(${h.shape}/${h.terrain})`).join(', ') : '';
+      document.getElementById('ai-memo-preview').textContent =
+`【ゴルフ分析データ（累計 ${state.roundHistory.length}ラウンド / ${allHoles.length}H）】
+・直近ラウンド: ${latest ? `${latest.courseName} (${latest.date} / ${latest.holesPlayed}H / ${latest.totalScore}打 / ${latest.totalPutts}P / ${latest.weather}・風:${latest.wind})` : 'データなし'}
+・直近OB発生ホール: ${obHoles || 'なし'}
+・依頼内容: 上記のスコア傾向・ホール形状/地形別の弱点から、次回ラウンドに向けた具体的なコースマネジメントと練習課題を3点提案してください。`;
+    }
+
+    function openHistoryDetail(id) {
+      const r = state.roundHistory.find(x => x.id === id);
+      if (!r) return;
+      document.getElementById('hd-meta').textContent = `${r.date} ・ ${r.green}G ・ ${r.weather}/風:${r.wind}`;
+      document.getElementById('hd-title').textContent = `${r.courseName} (${r.totalScore}打)`;
+      document.getElementById('hd-body').innerHTML = `
+        <table class="score-table">
+          <thead><tr><th>H</th><th>Par</th><th>特徴</th><th>打数</th><th>パット</th></tr></thead>
+          <tbody>
+            ${(r.holeRecords || []).map(h => `
+              <tr><td><strong>H${h.num}</strong></td><td>${h.par}</td><td>${h.shape}/${h.terrain}</td><td><strong>${h.score}</strong></td><td>${h.putts}</td></tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+      document.getElementById('hd-delete-btn').onclick = () => {
+        state.roundHistory = state.roundHistory.filter(x => x.id !== id);
+        saveStateToLocal();
+        closeHistoryDetailModal();
+        renderAnalyticsView();
+        showToast('履歴を削除しました');
+      };
+      document.getElementById('history-detail-modal').classList.add('open');
+    }
+
+    function closeHistoryDetailModal() {
+      document.getElementById('history-detail-modal').classList.remove('open');
+    }
+
+    function copyAiPrompt() {
+      const text = document.getElementById('ai-memo-preview').textContent;
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('AI分析用プロンプトをコピーしました');
+      } catch (e) {
+        showToast('コピーに失敗しました');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 14. INITIALIZATION (AUTO-RESUME IF PLAYING)
+    // =========================================================================
+    window.onload = function () {
+      loadStateFromLocal();
+      updateLayerLabels();
+      if (state.isPlaying) {
+        switchView('play');
+        showToast('前回のプレー状態を自動復元しました');
+      } else {
+        switchView('home');
+      }
+    };
+  </script>
+</body>
+</html>
